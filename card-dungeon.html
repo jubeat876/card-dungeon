@@ -1326,7 +1326,7 @@ const CHARS={
  trump:{n:'エース',t:'トランプ',img:'ch_ace',col:'#ff6070',home:'トランプの国「スート王国」',who:'スート王国の騎士見習い。52枚のトランプと剣で戦う、まっすぐな少年。',
    help:'ポーカーの役で攻撃！ 3〜4枚の連番もストレートになる。\n♠チップ+6　♥回復　♦防御　♣倍率+0.5（役に使ったカードのみ）',s:['スペード','ハート','ダイヤ','クラブ']},
  mahjong:{n:'ハク',t:'麻雀',img:'ch_haku',col:'#ff8a50',home:'麻雀の郷「白檀楼」',who:'白檀楼の看板娘。牌の流れを読む力は郷いち。',
-   help:'牌で役をつくって攻撃！ 順子（同じ種類の3連番）・刻子（同じ牌3枚）・対子（同じ牌2枚）を組み合わせる。\n萬子チップ+6　筒子回復　索子防御　字牌倍率+0.5',s:['萬子','筒子','索子','字牌']},
+   help:'牌で役をつくって攻撃！ 順子（同じ種類の3連番）・刻子（同じ牌3枚）・対子（同じ牌2枚）を組み合わせる。\n萬子チップ+6　筒子回復　索子防御　字牌倍率+0.5\n役満：国士無双・大三元・字一色・九蓮宝燈・天和など5枚の大役が10種（「役満」ボタンで一覧）',s:['萬子','筒子','索子','字牌']},
  tarot:{n:'ステラ',t:'タロット',img:'ch_stella',col:'#b89cff',home:'星詠みの塔',who:'星詠みの塔の見習い魔女。大アルカナの力を引き出せる。',
    help:'同じスート・連番・同じ数で攻撃！ 大アルカナは使うだけで特別な力が出る（マウスを乗せると説明）。\nワンドチップ+6　カップ回復　ソード防御　ペンタクル倍率+0.5',s:['ワンド','カップ','ソード','ペンタクル','大アルカナ']},
  colors:{n:'クロマ',t:'カラーズ',img:'ch_chroma',col:'#4cc8ff',home:'色と数字の街「クロマシティ」',who:'クロマシティのストリート札バトル王者。ノリと勢いで生きている。',
@@ -1349,6 +1349,12 @@ const MAJOR=[['愚者','倍率×1.5'],['魔術師','チップ+40'],['女教皇',
  ['運命の輪','チップ+山札の枚数'],['正義','敵の防御を消す'],['吊られた男','体力-5・倍率×2'],['死神','敵の体力が3割以下なら倍率×4'],['節制','自分の状態異常をすべて消す'],['悪魔','倍率×2.5・自分が呪い2'],['塔','敵の防御を消し、チップ+60'],['星','体力5回復・倍率+2'],['月','敵を凍結2'],['太陽','敵に燃焼4・倍率+2'],['審判','倍率+(大アルカナの数×2)'],['世界','倍率×2']];
 const COURT={11:'ペイジ',12:'ナイト',13:'クイーン',14:'キング'};
 const MJN='一二三四五六七八九',HONOR=['東','南','西','北','白','發','中'];
+/* 麻雀の小道具：牌の種類・么九牌・緑の牌・面子（刻子か順子）・和了形（面子＋雀頭の5枚） */
+const MJ_ID=x=>x.s*10+x.r,MJ_YAO=x=>x.s===3||(x.s<3&&(x.r===1||x.r===9)),MJ_GREEN=x=>(x.s===2&&[2,3,4,6,8].includes(x.r))||(x.s===3&&x.r===6);
+const mjSet=b=>b.length===3&&(same(b,MJ_ID)&&b[0].s<=3||(same(b,x=>x.s)&&b[0].s<3&&consec(b.map(x=>x.r))&&new Set(b.map(x=>x.r)).size===3));
+function mjDone(a){if(a.length!==5)return false;for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)if(MJ_ID(a[i])===MJ_ID(a[j])&&mjSet(a.filter((_,t)=>t!==i&&t!==j)))return true;return false}
+/* 役満のキー（出すたびに GFX.yakuman で専用カットイン。条件の説明は YKINFO／openYakuman） */
+const YKM=['kokushi','suanko','daisangen','tsuiso','ryuiso','chinroto','daisushi','sukantsu','churen','tenho'];
 const HANA=[null,{m:'松',c:['k','r','x','x'],rb:'aka'},{m:'梅',c:['t','r','x','x'],rb:'aka'},{m:'桜',c:['k','r','x','x'],rb:'aka'},{m:'藤',c:['t','r','x','x'],rb:'red'},{m:'菖蒲',c:['t','r','x','x'],rb:'red'},{m:'牡丹',c:['t','r','x','x'],rb:'ao'},
  {m:'萩',c:['t','r','x','x'],rb:'red'},{m:'芒',c:['k','t','x','x']},{m:'菊',c:['t','r','x','x'],rb:'ao'},{m:'紅葉',c:['t','r','x','x'],rb:'ao'},{m:'柳',c:['k','t','r','x'],rb:'red'},{m:'桐',c:['k','x','x','x']}];
 const HTYPE={k:0,t:1,r:2,x:3};
@@ -1356,7 +1362,10 @@ const SYSTEMS={
  trump:{H:HANDS,deck(){const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});return d},chip:c=>c.r===14?11:Math.min(c.r,10),high:c=>c.r>=11&&c.r<=13,first:c=>c.r===14,
    up:c=>c.r<14?Math.min(14,c.r+2):0,label:c=>`${SUITN[c.s]}の${rname(c.r)}`},
  mahjong:{H:{one:H_('単騎',5,1,0),toitsu:H_('対子',10,2,1,'pair'),shun:H_('順子',22,3,2,'straight'),nitoi:H_('二対子',20,2,2,'pair'),kotsu:H_('刻子',30,3,3),sanshoku:H_('三色同刻',32,3,3),
-     sangen:H_('三元牌',40,4,4),pinfu:H_('平和',40,4,4,'straight'),chinitsu:H_('清一色',35,4,5,'flush'),toitoi:H_('対々和',50,5,6,'pair'),chinpin:H_('清一平和',70,6,7,'flush'),ikki:H_('一気通貫',90,7,8,'straight'),tsuiso:H_('字一色',130,9,9,'flush')},
+     sangen:H_('三元牌',40,4,4),pinfu:H_('平和',40,4,4,'straight'),chinitsu:H_('清一色',35,4,5,'flush'),toitoi:H_('対々和',50,5,6,'pair'),chinpin:H_('清一平和',70,6,7,'flush'),ikki:H_('一気通貫',90,7,8,'straight'),tsuiso:H_('字一色',130,9,9,'flush'),
+     /* 役満（5枚の役。どれも lv9。下ほど珍しく強い。何回でも専用カットインが出る → YKM・GFX.yakuman） */
+     chinroto:H_('清老頭',140,9,9,'pair'),daisushi:H_('大四喜',140,10,9),daisangen:H_('大三元',150,10,9),ryuiso:H_('緑一色',150,10,9,'flush'),suanko:H_('四暗刻',160,11,9,'pair'),
+     kokushi:H_('国士無双',170,11,9),churen:H_('九蓮宝燈',180,12,9,'flush'),tenho:H_('天和',190,12,9),sukantsu:H_('四槓子',200,13,9,'pair')},
    deck(){const d=[];for(let k=0;k<2;k++)for(let s=0;s<3;s++)for(let r=1;r<=9;r++)d.push({r,s});for(let k=0;k<3;k++)for(let r=1;r<=7;r++)d.push({r,s:3});return d},
    chip:c=>c.s===3?10:c.r,high:c=>c.s===3,first:c=>c.s<3&&c.r===1,up:c=>c.s<3&&c.r<9?Math.min(9,c.r+2):0,
    label:c=>c.s===3?HONOR[c.r-1]+'（字牌）':MJN[c.r-1]+['萬','筒','索'][c.s],
@@ -1365,10 +1374,21 @@ const SYSTEMS={
      if(n===1)k.push('one');if(pair(a))k.push('toitsu');
      if(n===3){if(trip(a))k.push('kotsu');if(run(a))k.push('shun');if(a.every(x=>x.s===3&&x.r>=5)&&new Set(a.map(x=>x.r)).size===3)k.push('sangen');if(num&&same(a,x=>x.r)&&new Set(a.map(x=>x.s)).size===3)k.push('sanshoku')}
      if(n===4){const g={};a.forEach(x=>g[id(x)]=(g[id(x)]||0)+1);const v=Object.values(g);if(v.length===2&&v[0]===2&&v[1]===2)k.push('nitoi')}
-     if(n===5){const g={};a.forEach(x=>g[id(x)]=(g[id(x)]||0)+1);const keys=Object.keys(g);
+     if(n===5){const g={};a.forEach(x=>g[id(x)]=(g[id(x)]||0)+1);const keys=Object.keys(g),v=Object.values(g).sort((p,q)=>q-p),hon=a.every(x=>x.s===3),nr=r=>a.filter(x=>x.r===r).length;let done=false;
        for(const pk of keys){if(g[pk]<2)continue;const rest=[...a];let rm=0;for(let i=rest.length-1;i>=0&&rm<2;i--)if(id(rest[i])==pk){rest.splice(i,1);rm++}
-         if(trip(rest))k.push(a.every(x=>x.s===3)?'tsuiso':'toitoi');if(run(rest))k.push(same(a,x=>x.s)?'chinpin':'pinfu')}
-       if(num&&same(a,x=>x.s)){k.push('chinitsu');if(new Set(a.map(x=>x.r)).size===5&&consec(a.map(x=>x.r)))k.push('ikki')}}
+         if(trip(rest)){done=true;k.push(hon?'tsuiso':rest[0].s<3?'suanko':'toitoi')}if(run(rest)){done=true;k.push(same(a,x=>x.s)?'chinpin':'pinfu')}}
+       if(num&&same(a,x=>x.s)){k.push('chinitsu');if(new Set(a.map(x=>x.r)).size===5&&consec(a.map(x=>x.r)))k.push('ikki');if(nr(1)===2&&nr(9)===2)k.push('churen')}
+       /* 役満（字一色・四暗刻は上の刻子＋対子の判定、九蓮宝燈は清一色の中で決まる） */
+       if(v[0]>=4)k.push('sukantsu');
+       if(hon&&a.every(x=>x.r>=5)&&v.join()==='3,1,1')k.push('daisangen');
+       if(hon&&a.every(x=>x.r<=4)&&v.length===4&&nr(1)===2)k.push('daisushi');
+       if(done&&a.every(MJ_GREEN))k.push('ryuiso');
+       if(num&&a.every(x=>x.r===1||x.r===9)&&v[0]>=2&&v[1]>=2)k.push('chinroto')}
+     return k},
+   /* 手札や戦闘の状況で決まる役満（国士無双・天和）。evalSys から、えらんだ札の組み合わせごとに呼ぶ */
+   state(a){const k=[];if(a.length!==5||!S||!S.hand)return k;
+     if(a.every(MJ_YAO)&&new Set(a.map(MJ_ID)).size===5&&a.some(x=>x.s<3)&&a.some(x=>x.s===3)){const hk=[...new Set(S.hand.filter(MJ_YAO).map(MJ_ID))];if(hk.length>=8&&hk.filter(i=>i<30).length>=5)k.push('kokushi')}
+     if(S.tenho&&mjDone(a)){const rest=S.hand.filter(x=>!a.includes(x));if(combos(rest).some(b=>(b.length===2&&MJ_ID(b[0])===MJ_ID(b[1]))||mjSet(b)))k.push('tenho')}
      return k}},
  tarot:{H:{one:H_('ワンオラクル',5,1,0),pair:H_('共鳴',10,2,1,'pair'),arc2:H_('二つの啓示',18,2,1),suit3:H_('スリースート',20,3,2,'flush'),line3:H_('過去・現在・未来',22,3,2,'straight'),two:H_('対の鏡',20,2,2,'pair'),
      trio:H_('三位一体',30,3,3),road:H_('運命の道',30,4,4,'straight'),suit5:H_('スートの祝福',35,4,5,'flush'),sunmoon:H_('太陽と月',40,4,6),sage:H_('三賢の導き',40,4,5),
@@ -1438,7 +1458,7 @@ function scoreEv(key,H,scoring){let bm=H.m;
   if(sin('pride'))xm*=2;
   return{key,name:H.n,lv:H.lv,base:H.c,baseMult:bm,chips,mult:mult*xm,scoring,heal,block,atts,post}}
 function evalSys(cards){if(!cards.length)return null;const Y=SYS();let best=null;
-  for(const sub of combos(cards))for(const k of [...Y.classify(sub),...(Y.rk?rankHands(sub,Y.rk):[])]){const H=Y.H[k];if(!H)continue;const sc=H.lv*1e6+H.c*H.m*10+sub.reduce((t,c)=>t+cardChip(c),0);if(!best||sc>best.sc)best={sc,k,sub}}
+  for(const sub of combos(cards))for(const k of [...Y.classify(sub),...(Y.state?Y.state(sub):[]),...(Y.rk?rankHands(sub,Y.rk):[])]){const H=Y.H[k];if(!H)continue;const sc=H.lv*1e6+H.c*H.m*10+sub.reduce((t,c)=>t+cardChip(c),0);if(!best||sc>best.sc)best={sc,k,sub}}
   return scoreEv(best.k,Y.H[best.k],best.sub)}
 function relD(r){if(SYSK==='trump')return r.d;const C=CHARS[SYSK];return r.d.replace('♥',C.s[1]).replace('ペア・ツーペア','ペア系の役').replace('フラッシュ系','同じ種類の役').replace('ストレート系','連番の役')
   .replace('J・Q・K',{mahjong:'字牌',tarot:'宮廷札',colors:'記号札',hana:'光札'}[SYSK]).replace('Aを使うと',{mahjong:'一の牌を使うと',tarot:'エースを使うと',colors:'0を使うと',hana:'1月の札を使うと'}[SYSK])}
@@ -1576,7 +1596,7 @@ async function walk(guard,boss){S.enemy=null;if(S.foes){setupFoes([{}]);S.foes=n
   if(guard)BGM.play(boss?'final':'boss');ui.innerHTML=''}
 function startBattle(e){const list=Array.isArray(e)?e:[e];e=list[0];setupFoes(list);HERO.show();list.forEach(f=>{const sp=foeEl(f,'f-spr');const t=(FAMNAME[f.fam]||'')+(ELEM[f.el]?'・'+ELEM[f.el].n+'属性':'');tip(sp,f.name+(t?'　〈'+t+'〉':''),monInfo(f));markSeen(f.id)});bgKey=(BGPIC['bg_'+e.fam]||(document.body.classList.contains('dotmode')&&DOTIMG.b['bg_'+e.fam]))?'bg_'+e.fam:'bg_walk';drawBg();
   S.deck=shuffle(S.cards.slice());S.discard=[];if(SYSK==='tarot'){const i=S.deck.findIndex(c=>c.s===4);if(i>=0)S.deck.push(...S.deck.splice(i,1))}if(SYSK==='mahjong'){const d=SYS().deck();S.dora=d[Math.random()*d.length|0]}S.lastC=null;S.hand=[];S.sel=[];S.st=emptySt();
-  S.sealN=0;S.shrink=0;S.handBonus=0;S.jk=(S.eq&&S.eq.jk)||0;S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;
+  S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.jk=(S.eq&&S.eq.jk)||0;S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;
   list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450);window.GFX&&GFX.prewarm()}
 function handSize(){return 8+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
 function maxPlay(){return sin('sloth')?3:5}
@@ -1682,7 +1702,7 @@ function toggle(c){if(S.busy)return;if(c.sealed===S.turnNo){say('このカード
 /* ===================== 戦闘 ===================== */
 function applyStatus(target,s,k,fromPlayer){if(k<=0)return;if(fromPlayer&&has('prism'))k++;if(!fromPlayer&&has('amulet'))k=Math.max(0,k-1);if(sin('envy'))k*=2;if(!k)return;target.st[s]+=k;SFX.elem(s)}
 async function play(){if(S.busy||!S.sel.length)return;S.busy=true;const e=S.enemy;
-  const played=[...S.sel].sort((a,b)=>a.r-b.r);const ev=evaluate(played);S.hand=S.hand.filter(c=>!played.includes(c));S.sel=[];render();clearCenter();
+  const played=[...S.sel].sort((a,b)=>a.r-b.r);const ev=evaluate(played);S.tenho=0;S.hand=S.hand.filter(c=>!played.includes(c));S.sel=[];render();clearCenter();
   const nc=ev.lv>=1?S.combo+1:0;
   const row=$('playRow');const els=played.map(c=>{const el=cardEl(c);el.style.cursor='default';el.classList.add('fly');el.style.animationDelay=(row.children.length*60)+'ms';row.appendChild(el);return el});played.forEach((c,i)=>{if(!ev.scoring.includes(c))els[i].classList.add('dim')});
   await wait(220);
@@ -1699,7 +1719,8 @@ async function play(){if(S.busy||!S.sel.length)return;S.busy=true;const e=S.enem
   if(S.combo>=2){calc.appendChild(numCanvas('X',{scale:3}));calc.appendChild(numCanvas('COMBO '+cm,{scale:3,colors:GOLD}));render();SFX.combo(S.combo);
     const cb=$('combo');cb.style.animation='none';void cb.offsetWidth;cb.style.animation='pop .4s ease-in-out';await wait(320)}
   const od=S.orderDone;await orderCheck(ev,played);if(e.curhp<=0){S.discard.push(...played.filter(c=>!c.joker&&!c._broke));render();await wait(500);if(await reap())return win();S.busy=false;clearCenter();els.forEach(el=>el.remove());render();return}
-  if(ev.lv>=6&&!S.spCut&&!(S.orderDone&&!od)&&window.GFX&&GFX.on()){S.spCut=true;await GFX.special()}
+  if(SYSK==='mahjong'&&YKM.includes(ev.key)){S.spCut=true;if(window.GFX&&GFX.yakuman)await GFX.yakuman(ev.key,ev.scoring);else await cutIn(CHARS[SYSK].img,ev.name,'― 役満 ―')}
+  else if(ev.lv>=6&&!S.spCut&&!(S.orderDone&&!od)&&window.GFX&&GFX.on()){S.spCut=true;await GFX.special()}
   const fd=finalDamage(ev,S.combo);const dmg=fd.d;window.GFX&&GFX.attack(ev,dmg);await wait(160);if(ev.post&&ev.post.breakShield&&e.shield){e.shield=0;floatAt($('enemySprite'),'防御破壊！','#9cf',2,10)}
   if(S.st.bleed>0){const b=S.st.bleed*2;S.hp-=b;floatAt($('phpText'),'裂傷 -'+b,'#f66')}
   const sp=$('enemySprite');
@@ -1773,7 +1794,7 @@ function pill(t,on,col){const s=document.createElement('span');s.className='pill
 function abilityRow(){let ab=$('ability');if(!ab){ab=document.createElement('div');ab.id='ability';$('preview').before(ab)}ab.innerHTML='';const A=ABIL[SYSK];ab.appendChild(pxText(A[0],{size:12,scale:2,color:CHARS[SYSK].col}));
   if(SYSK==='trump'&&S.order){if(S.orderDone){ab.appendChild(pill('ファイナル・ロイヤル 発動済み',true));return}
     S.order.forEach(t=>{const im=document.createElement('img');im.src=cardURL({r:t.r,s:t.s},'classic');im.className='ordc'+(t.lit?' on':'');im.title=SUITN[t.s]+'の'+rname(t.r)+(t.lit?'（そろった）':'');ab.appendChild(im)});ab.appendChild(pxText(S.order.filter(t=>t.lit).length+'/5',{size:12,scale:2,color:'#ffe040'}))}
-  else if(SYSK==='mahjong'&&S.dora)ab.appendChild(pill(SYS().label(S.dora).replace('（字牌）',''),true));
+  else if(SYSK==='mahjong'&&S.dora){ab.appendChild(pill(SYS().label(S.dora).replace('（字牌）',''),true));const yp=pill('役満',false,'#ffe040');yp.style.cursor='pointer';yp.onclick=()=>{SFX.click();openYakuman()};tip(yp,'役満','5枚でつくる特別な役（10種）。押すと条件の一覧');ab.appendChild(yp)}
   else if(SYSK==='tarot')ab.appendChild(pxText('大アルカナを1枚引いた',{size:12,scale:2,color:'#ccb'}));
   else if(SYSK==='colors')ab.appendChild(S.lastC?pill('前の札：'+(S.lastC.s===4?'ワイルド':CHARS.colors.s[S.lastC.s]+(S.lastC.r<=9?S.lastC.r:['スキップ','リバース','ドロー2'][S.lastC.r-10])),true):pxText('（まだ出していない）',{size:12,scale:2,color:'#998'}));
   else if(SYSK==='hana'){const ph=moonPhase();['新月','三日月','半月','満月'].forEach((n,i)=>ab.appendChild(pill(n,i===ph)))}}
@@ -2020,6 +2041,24 @@ function openSkins(){openModal(p=>{p.appendChild(pxText('カードの着せ替�
     t.onclick=()=>{skin=k;LS.set('k52_skin',k);SFX.upgrade();render();openSkins()};g.appendChild(t)});p.appendChild(g)})}
 function openDeck(){openModal(p=>{p.appendChild(pxText(`デッキ（${S.cards.length}枚）`,{size:14,scale:2,color:'#fd8'}));const g=document.createElement('div');g.className='grid';g.style.gap='4px';
   S.cards.slice().sort((a,b)=>a.s-b.s||a.r-b.r).forEach(c=>g.appendChild(cardEl(c)));p.appendChild(g)})}
+/* 役満の一覧（麻雀の「役満」ボタン）：条件と牌の例 [r,s] */
+const YKINFO={tsuiso:['字牌だけで、刻子＋対子',[[1,3],[1,3],[1,3],[2,3],[2,3]]],
+ chinroto:['一・九の数牌だけで、対子が2組以上',[[1,0],[1,0],[9,1],[9,1],[1,2]]],
+ daisushi:['東・南・西・北がそろい、東が対子',[[1,3],[1,3],[2,3],[3,3],[4,3]]],
+ daisangen:['白・發・中がそろい、どれか1つが刻子',[[5,3],[5,3],[5,3],[6,3],[7,3]]],
+ ryuiso:['索子の2・3・4・6・8と發だけで、順子か刻子＋対子',[[2,2],[3,2],[4,2],[6,3],[6,3]]],
+ suanko:['数牌の刻子＋対子（3枚目は「複製」や「昇格」で作る）',[[5,0],[5,0],[5,0],[1,3],[1,3]]],
+ kokushi:['ちがう么九牌（一・九・字牌）5種。ただし手札に么九牌が8種以上（一・九の数牌が5種以上）あるとき',[[1,0],[9,1],[1,2],[1,3],[7,3]]],
+ churen:['同じ種類の 一・一・九・九 ＋ 二〜八のどれか',[[1,0],[1,0],[5,0],[9,0],[9,0]]],
+ tenho:['戦闘の最初の1手で、引き直す前に順子か刻子＋対子を出す（残りの手札にも対子か順子・刻子があること）',[[3,0],[4,0],[5,0],[7,1],[7,1]]],
+ sukantsu:['同じ牌4枚＋1枚（4枚目は「複製」で作る）',[[7,3],[7,3],[7,3],[7,3],[1,0]]]};
+function openYakuman(){if(SYSK!=='mahjong')return;openModal(p=>{const H=SYSTEMS.mahjong.H;p.appendChild(pxText('役満',{size:14,scale:2,color:'#fd8'}));
+  p.appendChild(pxText('5枚でつくる特別な役。出すたびに専用のカットインが入る',{size:12,scale:1.5,color:'#ccb',maxW:620,fit:1}));
+  const L=document.createElement('div');L.style.cssText='display:flex;flex-direction:column;gap:6px;margin:8px auto;max-width:720px;text-align:left';
+  YKM.slice().sort((a,b)=>H[a].c*H[a].m-H[b].c*H[b].m).forEach(k=>{const[d,ex]=YKINFO[k],r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+    const nm=document.createElement('div');nm.style.cssText='min-width:96px';nm.appendChild(pxText(H[k].n,{size:12,scale:2,color:'#ffe040'}));nm.appendChild(pxText(H[k].c+'×'+H[k].m,{size:12,scale:1,color:'#a98'}));r.appendChild(nm);
+    const ts=document.createElement('div');ts.style.cssText='display:flex;gap:1px';ex.forEach(([rr,s])=>{const im=document.createElement('img');im.src=sysCardURL({r:rr,s});im.style.cssText='width:24px;height:auto;border-radius:3px';ts.appendChild(im)});r.appendChild(ts);
+    r.appendChild(pxText(d,{size:12,scale:1.2,color:'#ddd',maxW:380,fit:1}));L.appendChild(r)});p.appendChild(L)})}
 
 /* ===================== 演出 ===================== */
 function GZ(){return parseFloat($('game').style.zoom)||1}
@@ -2042,7 +2081,7 @@ $('muteBtn').onclick=()=>{muted=!muted;lbl($('muteBtn'),muted?'音 OFF':'音 ON'
 $('dexBtn').onclick=()=>{SFX.click();openDex()};$('skinBtn').onclick=()=>{SFX.click();openSkins()};$('deckBtn').onclick=()=>{SFX.click();openDeck()};
 $('sortRank').onclick=()=>{SFX.click();S.hand.sort((a,b)=>a.r-b.r||a.s-b.s);render()};
 $('sortSuit').onclick=()=>{SFX.click();S.hand.sort((a,b)=>a.s-b.s||a.r-b.r);render()};
-$('discardBtn').onclick=async()=>{if(S.busy||!S.sel.length||!S.discards||S.sel.length>discMax())return;S.busy=true;S.discards--;SFX.discard();document.querySelectorAll('#hand .card.sel').forEach((e,i)=>{e.style.animationDelay=(i*40)+'ms';e.classList.add('tossd')});await wait(320);S.busy=false;S.hand=S.hand.filter(c=>!S.sel.includes(c));S.discard.push(...S.sel.filter(c=>!c.joker));S.sel=[];draw(handSize());render();say('カードを引き直した');if(S.newJoker){S.newJoker=0;SFX.combo(9);say('★ ジョーカーを引いた！！ ★','#f6f');for(let i=0;i<7;i++)setTimeout(()=>{flash(`hsla(${i*50},100%,60%,.4)`);shake(6)},i*120)}};
+$('discardBtn').onclick=async()=>{if(S.busy||!S.sel.length||!S.discards||S.sel.length>discMax())return;S.busy=true;S.discards--;S.tenho=0;SFX.discard();document.querySelectorAll('#hand .card.sel').forEach((e,i)=>{e.style.animationDelay=(i*40)+'ms';e.classList.add('tossd')});await wait(320);S.busy=false;S.hand=S.hand.filter(c=>!S.sel.includes(c));S.discard.push(...S.sel.filter(c=>!c.joker));S.sel=[];draw(handSize());render();say('カードを引き直した');if(S.newJoker){S.newJoker=0;SFX.combo(9);say('★ ジョーカーを引いた！！ ★','#f6f');for(let i=0;i<7;i++)setTimeout(()=>{flash(`hsla(${i*50},100%,60%,.4)`);shake(6)},i*120)}};
 $('playBtn').onclick=play;
 function idleVary(el){const r=(a,b)=>(a+Math.random()*(b-a)).toFixed(2)+'s';el.style.setProperty('--d1',r(2.4,3.4));el.style.setProperty('--d2',r(3.6,5.2));el.style.setProperty('--d3',r(2.6,3.8));el.style.animationDelay=`-${(Math.random()*3).toFixed(2)}s`}
 const GESTURE=[

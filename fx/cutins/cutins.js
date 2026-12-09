@@ -684,7 +684,8 @@ FX.cutin({
       const sr = FX.rng(o.seed * 5 + 1);
       ctx.fillStyle = '#c8161d'; ctx.beginPath(); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; ctx.lineTo(Math.cos(a) * 62 + sr.range(-3, 3), Math.sin(a) * 62 + sr.range(-3, 3)); } ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#fff3ea'; ctx.lineWidth = 3; ctx.strokeRect(-36, -36, 72, 72);
-      ctx.fillStyle = '#fff3ea'; ctx.font = `900 31px ${MINCHO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('奥', 0, -16); ctx.fillText('義', 0, 17);
+      const seal = [...(o.p.seal || '奥義')]; // 判の2文字（params.seal で変えられる）
+      ctx.fillStyle = '#fff3ea'; ctx.font = `900 31px ${MINCHO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(seal[0] || '', 0, -16); ctx.fillText(seal[1] || '', 0, 17);
       ctx.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 26; i++) { ctx.fillStyle = `rgba(0,0,0,${sr.range(.3, .9)})`; ctx.beginPath(); ctx.arc(sr.range(-44, 44), sr.range(-44, 44), sr.range(1, 3.5), 0, TAU); ctx.fill(); }
       ctx.restore();
     }
