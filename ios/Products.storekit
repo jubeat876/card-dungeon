@@ -1,0 +1,76 @@
+{
+  "identifier": "5A1C0B7E",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "1100",
+      "familyShareable": false,
+      "internalID": "600000001",
+      "localizations": [
+        {
+          "description": "麻雀の札使い ハクで冒険できるようになる",
+          "displayName": "ハク（麻雀）",
+          "locale": "ja"
+        }
+      ],
+      "productID": "jp.gokai.fudatsukai.ch_mahjong",
+      "referenceName": "ハク（麻雀）",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1100",
+      "familyShareable": false,
+      "internalID": "600000002",
+      "localizations": [
+        {
+          "description": "タロットの札使い ステラで冒険できるようになる",
+          "displayName": "ステラ（タロット）",
+          "locale": "ja"
+        }
+      ],
+      "productID": "jp.gokai.fudatsukai.ch_tarot",
+      "referenceName": "ステラ（タロット）",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1100",
+      "familyShareable": false,
+      "internalID": "600000003",
+      "localizations": [
+        {
+          "description": "カラーズの札使い クロマで冒険できるようになる",
+          "displayName": "クロマ（カラーズ）",
+          "locale": "ja"
+        }
+      ],
+      "productID": "jp.gokai.fudatsukai.ch_colors",
+      "referenceName": "クロマ（カラーズ）",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1100",
+      "familyShareable": false,
+      "internalID": "600000004",
+      "localizations": [
+        {
+          "description": "花札の札使い ツキで冒険できるようになる",
+          "displayName": "ツキ（花札）",
+          "locale": "ja"
+        }
+      ],
+      "productID": "jp.gokai.fudatsukai.ch_hana",
+      "referenceName": "ツキ（花札）",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_locale": "ja",
+    "_storefront": "JPN",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
