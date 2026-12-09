@@ -264,6 +264,14 @@ button.play{border-image:none;background:linear-gradient(180deg,#ff6a96,#b0204e)
 <script src="data/aiimg-2.js"></script>
 <script src="data/dotpx-1.js"></script>
 <script src="data/dotpx-2.js"></script>
+<!-- エフェクト（光・粒子・斬撃だけコードで描く。キャラの絵は BGPIC の ChatGPT 画像）。fx/ が無くてもゲームは動く -->
+<script src="fx/core.js"></script>
+<script src="fx/effects/physical.js"></script>
+<script src="fx/effects/magic.js"></script>
+<script src="fx/effects/support.js"></script>
+<script src="fx/effects/extra.js"></script>
+<script src="fx/cutins/cutins.js"></script>
+<script src="fx/game-fx.js"></script>
 <script>
 "use strict";
 /* ===================== 基本 ===================== */
@@ -490,7 +498,7 @@ function projectile(col,from,to,size=10,ms=260){const q=document.createElement('
   q.style.left=(from[0]-size/2)+'px';q.style.top=(from[1]-size/2)+'px';q.style.transitionDuration=ms+'ms';document.body.appendChild(q);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{q.style.transform=`translate(${to[0]-from[0]}px,${to[1]-from[1]}px)`}));setTimeout(()=>q.remove(),ms+60)}
 const tw=async(el,t,ms,steps=3)=>{el.style.transition=`transform ${ms}ms ease-out`;el.style.transform=t;await wait(ms)};
-async function attackAnim(e,big){if(dotLive(e)){const act=$('enemyAct');e._da={m:'atk',t0:performance.now()};await wait(85*3);act.style.transition='transform .1s ease-out';act.style.transform='scale(1.07)';await wait(85);shake(big?16:9);await wait(85);act.style.transition='transform .25s ease-in-out';act.style.transform='';await wait(85*3+40);return}const act=$('enemyAct'),[ex,ey,er]=ctr($('enemySprite')),[px,py]=ctr($('player'));const col=(ELC[e.el]||ELC.dark).e;const st=ATK[e.fam]||'lunge';
+async function attackAnim(e,big){if(dotLive(e)){const act=$('enemyAct');e._da={m:'atk',t0:performance.now()};await wait(85*3);act.style.transition='transform .1s ease-out';act.style.transform='scale(1.07)';window.GFX&&GFX.enemyHit(e,big);await wait(85);shake(big?16:9);await wait(85);act.style.transition='transform .25s ease-in-out';act.style.transform='';await wait(85*3+40);return}const act=$('enemyAct'),[ex,ey,er]=ctr($('enemySprite')),[px,py]=ctr($('player'));const col=(ELC[e.el]||ELC.dark).e;const st=ATK[e.fam]||'lunge';
   if(st==='hop'){await tw(act,'scale(1.25,.75) translateY(10px)',150,2);await tw(act,'translateY(-70px) scale(.85,1.2)',180,3);await tw(act,'translateY(24px) scale(1.4,.6)',110,2);shake(big?16:10)}
   else if(st==='stomp'){await tw(act,'translateY(-26px) scale(1.06)',260,4);await tw(act,'translateY(10px) scale(1.12,.9)',90,2);shake(big?22:14);burst($('enemySprite'),[2,2,0],14)}
   else if(st==='slash'){await tw(act,'translateX(-16px) rotate(-16deg)',170,3);const f=document.createElement('div');f.className='slashfx';f.style.left=(er.left-20)+'px';f.style.top=(ey-30)+'px';f.style.width=(er.width+80)+'px';f.style.setProperty('--r','28deg');document.body.appendChild(f);setTimeout(()=>f.remove(),320);await tw(act,'translateX(18px) rotate(18deg) scale(1.1)',90,2)}
@@ -499,6 +507,7 @@ async function attackAnim(e,big){if(dotLive(e)){const act=$('enemyAct');e._da={m
   else if(st==='cast'){act.style.filter=`drop-shadow(0 0 14px ${col}) brightness(1.5)`;await tw(act,'scale(1.1)',260,3);act.style.filter='';projectile(col,[ex,ey],[px,py],18,300);await tw(act,'',120,2);await wait(160)}
   else if(st==='beam'){act.style.filter=`drop-shadow(0 0 16px ${col}) brightness(1.8)`;await tw(act,'translateY(-12px) scale(1.08)',300,3);const b=document.createElement('div');b.className='beamfx';b.style.left=(px-22)+'px';b.style.top='0px';b.style.height=py+'px';b.style.background=`linear-gradient(90deg,transparent,${col},#fff,${col},transparent)`;document.body.appendChild(b);setTimeout(()=>b.remove(),480);act.style.filter='';await wait(260);await tw(act,'',150,2)}
   else{await tw(act,'translateY(-10px) scale(.92,1.06)',170,2);await tw(act,'translateY(26px) scale(1.25)',100,2)}
+  window.GFX&&GFX.enemyHit(e,big);
   act.style.transition='transform .2s ease-in-out';act.style.transform=''}
 async function deathAnim(e){if(dotLive(e)){const act=$('enemyAct'),sp=$('enemySprite');act.style.transition='';act.style.transform='';for(let i=0;i<4;i++){act.style.filter=i%2?'':'brightness(0) invert(1)';await wait(70)}act.style.filter='';e._da={m:'die',t0:performance.now()};await wait(170*4+180);if(e.guard||e.boss){disintegrate(sp,'up');return}act.style.transition='opacity .45s ease-in';act.style.opacity='0';await wait(470);sp.style.visibility='hidden';return}const act=$('enemyAct'),sp=$('enemySprite');act.style.transition='';act.style.transform='';
   for(let i=0;i<4;i++){act.style.filter=i%2?'':'brightness(0) invert(1)';act.style.transform=`translateX(${i%2?-5:5}px)`;await wait(80)}act.style.filter='';act.style.transform='';
@@ -1547,7 +1556,7 @@ function makeEnemy(ent,f,guard,boss){let hp=Math.round(72*Math.pow(1.45,f)*(boss
   const pattern=skillSet(ent.name,a,hp,f,st,guard||boss);
   return{...ent,hp,curhp:hp,pattern,turn:boss?0:Math.random()*3|0,shield:0,str:0,st:emptySt(),weak:WEAK[ent.el],guard,boss,phase:1}}
 async function nextBattle(){META.reach(S.floor+1);const f=S.floor,guard=S.battle===1,boss=f===14&&guard;
-  S.order=newOrder();S.orderDone=false;S.orderReady=false;if(S.battle===0&&f<14){const race=FLOOR_RACE[f];const opts=GROSTER.filter(g=>g.fam===race&&!S.used.has(g.id));S.gcand=opts.length?opts:GROSTER.filter(g=>g.fam===race);S.gpick=S.gcand[Math.random()*S.gcand.length|0]}
+  S.order=newOrder();S.orderDone=false;S.orderReady=false;S.spCut=false;if(S.battle===0&&f<14){const race=FLOOR_RACE[f];const opts=GROSTER.filter(g=>g.fam===race&&!S.used.has(g.id));S.gcand=opts.length?opts:GROSTER.filter(g=>g.fam===race);S.gpick=S.gcand[Math.random()*S.gcand.length|0]}
   const ent=boss?BOSSES.joker:guard?S.gpick:pickEnemy(f,false);if(guard&&!boss)S.used.add(ent.id);let e=makeEnemy(ent,f,guard,boss);
   if(!guard&&!boss){const r=Math.random();const n=f===0?(r<.5?1:2):(r<.25?1:r<.7?2:3);if(n>1){const hm=n===2?.6:.45,am=n===2?.65:.5;const grp=[e];for(let i=1;i<n;i++)grp.push(makeEnemy(pickEnemy(f,false),f,false,false));
     grp.forEach(g=>{g.hp=g.curhp=Math.max(1,Math.round(g.hp*hm));g.pattern=g.pattern.map(a=>a.v?{...a,v:Math.max(1,Math.round(a.v*am))}:a)});e=grp}}
@@ -1568,16 +1577,16 @@ async function walk(guard,boss){S.enemy=null;if(S.foes){setupFoes([{}]);S.foes=n
 function startBattle(e){const list=Array.isArray(e)?e:[e];e=list[0];setupFoes(list);HERO.show();list.forEach(f=>{const sp=foeEl(f,'f-spr');const t=(FAMNAME[f.fam]||'')+(ELEM[f.el]?'・'+ELEM[f.el].n+'属性':'');tip(sp,f.name+(t?'　〈'+t+'〉':''),monInfo(f));markSeen(f.id)});bgKey=(BGPIC['bg_'+e.fam]||(document.body.classList.contains('dotmode')&&DOTIMG.b['bg_'+e.fam]))?'bg_'+e.fam:'bg_walk';drawBg();
   S.deck=shuffle(S.cards.slice());S.discard=[];if(SYSK==='tarot'){const i=S.deck.findIndex(c=>c.s===4);if(i>=0)S.deck.push(...S.deck.splice(i,1))}if(SYSK==='mahjong'){const d=SYS().deck();S.dora=d[Math.random()*d.length|0]}S.lastC=null;S.hand=[];S.sel=[];S.st=emptySt();
   S.sealN=0;S.shrink=0;S.handBonus=0;S.jk=(S.eq&&S.eq.jk)||0;S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;
-  list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450)}
+  list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450);window.GFX&&GFX.prewarm()}
 function handSize(){return 8+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
 function maxPlay(){return sin('sloth')?3:5}
 function draw(n){let k=0;while(S.hand.length<n){if(!S.deck.length){if(!S.discard.length)break;S.deck=shuffle(S.discard);S.discard=[]}let c=S.deck.pop();if(S.jk>0&&Math.random()<JOKER_P*(dl(9)?.5:1)){S.deck.push(c);S.jk--;c={joker:true,r:15,s:4,uid:Math.random()};S.newJoker=1}c._ts=performance.now()+k++*150;S.hand.push(c)}}
 async function turnStart(){const p=S.st;S.turnNo=(S.turnNo||0)+1;S.block=(has('iron')?5:0)+(sin('sloth')?10:0);{const q=S.eq||{};S.block+=(q.def||0)+(q.pdef||0);if(q.pheal&&S.hp<S.maxhp)heal(q.pheal)}
   if(p.bless>0){heal(p.bless*2);p.bless--}
   if(sin('gluttony')){S.hp-=2;floatAt($('phpText'),'-2','#f44')}
-  let n=handSize()+(S.handBonus||0);S.handBonus=0;if(S.shrink){n-=S.shrink;say(`手札が${S.shrink}枚へった…`,'#c8f');S.shrink=0}if(p.freeze>=3){p.freeze-=3;n-=2;say('凍えて手がかじかむ… 手札-2');SFX.elem('freeze')}
+  let n=handSize()+(S.handBonus||0);S.handBonus=0;if(S.shrink){n-=S.shrink;say(`手札が${S.shrink}枚へった…`,'#c8f');S.shrink=0}if(p.freeze>=3){p.freeze-=3;n-=2;say('凍えて手がかじかむ… 手札-2');SFX.elem('freeze');window.GFX&&GFX.status(false,'freeze')}
   draw(n);sealCards();render();if(S.newJoker){S.newJoker=0;setTimeout(()=>{SFX.combo(9);say('★ ジョーカーを引いた！！ ★','#f6f');for(let i=0;i<7;i++)setTimeout(()=>{flash(`hsla(${i*50},100%,60%,.4)`);shake(6)},i*120);document.querySelectorAll('#hand .jk').forEach(e=>burst(e,[0,1,2,3],40))},500)}if(S.hp<=0)return lose()}
-function heal(v){if(sin('wrath'))v=Math.floor(v/2);if(v<=0)return;S.hp=Math.min(S.maxhp,S.hp+v);floatAt($('phpText'),'+'+v,'#6f8');SFX.heal()}
+function heal(v){if(sin('wrath'))v=Math.floor(v/2);if(v<=0)return;S.hp=Math.min(S.maxhp,S.hp+v);floatAt($('phpText'),'+'+v,'#6f8');SFX.heal();window.GFX&&GFX.player('heal')}
 
 function cardChip(c){let v=SYS().chip(c);if(has('crown')&&SYS().high(c))v+=8;if(has('ace')&&SYS().first(c))v+=15;if(c.s===0)v+=6;if(c.en==='gold')v+=30;if(c.en==='legend')v+=50;if(c.en==='shadow')v+=15;return v}
 const JOKER_P=0.005,LEGEND_P=0.03;
@@ -1689,19 +1698,20 @@ async function play(){if(S.busy||!S.sel.length)return;S.busy=true;const e=S.enem
   S.combo=nc;const cm=comboMult(S.combo);
   if(S.combo>=2){calc.appendChild(numCanvas('X',{scale:3}));calc.appendChild(numCanvas('COMBO '+cm,{scale:3,colors:GOLD}));render();SFX.combo(S.combo);
     const cb=$('combo');cb.style.animation='none';void cb.offsetWidth;cb.style.animation='pop .4s ease-in-out';await wait(320)}
-  await orderCheck(ev,played);if(e.curhp<=0){S.discard.push(...played.filter(c=>!c.joker&&!c._broke));render();await wait(500);if(await reap())return win();S.busy=false;clearCenter();els.forEach(el=>el.remove());render();return}
-  const fd=finalDamage(ev,S.combo);const dmg=fd.d;await wait(160);if(ev.post&&ev.post.breakShield&&e.shield){e.shield=0;floatAt($('enemySprite'),'防御破壊！','#9cf',2,10)}
+  const od=S.orderDone;await orderCheck(ev,played);if(e.curhp<=0){S.discard.push(...played.filter(c=>!c.joker&&!c._broke));render();await wait(500);if(await reap())return win();S.busy=false;clearCenter();els.forEach(el=>el.remove());render();return}
+  if(ev.lv>=6&&!S.spCut&&!(S.orderDone&&!od)&&window.GFX&&GFX.on()){S.spCut=true;await GFX.special()}
+  const fd=finalDamage(ev,S.combo);const dmg=fd.d;window.GFX&&GFX.attack(ev,dmg);await wait(160);if(ev.post&&ev.post.breakShield&&e.shield){e.shield=0;floatAt($('enemySprite'),'防御破壊！','#9cf',2,10)}
   if(S.st.bleed>0){const b=S.st.bleed*2;S.hp-=b;floatAt($('phpText'),'裂傷 -'+b,'#f66')}
   const sp=$('enemySprite');
   if(dmg>0){const bigHit=dmg>=e.hp*.25;aura(bigHit?'hitBig':'hit',bigHit?620:380);
     if(ev.atts.includes(e.weak)){SFX.weak();floatAt(sp,'弱点！','#ffe040',3,-30)}
     let real=dmg;if(e.shield){const ab=Math.min(e.shield,real);e.shield-=ab;real-=ab;if(ab)floatAt(sp,'防御 -'+ab,'#9cf',2,30)}
     e.curhp-=real;SFX.hit(dmg,S.combo);floatNum(sp,dmg+'!',dmg>=500?GOLD:WHITE,Math.min(8,3+Math.floor(Math.log10(dmg+1)*1.5)));
-    shake(Math.min(22,3+dmg/40));burst(sp,ev.scoring.map(c=>c.s%4),Math.min(46,8+ev.lv*4+S.combo*3));
+    shake(Math.min(22,3+dmg/40));{const bn=Math.min(46,8+ev.lv*4+S.combo*3);burst(sp,ev.scoring.map(c=>c.s%4),window.GFX&&GFX.on()?Math.ceil(bn*.6):bn)}
     if(sin('lust')&&ev.scoring.some(c=>c.s===1))heal(Math.min(15,Math.floor(dmg*.1)))}
   else{floatAt(sp,fd.notes[0]||'ミス','#aaa',2);SFX.deselect()}
   for(const at of ev.atts){const s=ELEM[at].st;if(s==='bless')applyStatus(S,'bless',2,true);else if(at===e.el)floatAt(sp,ELEM[at].n+'は効かない','#aaa',2,20);else applyStatus(e,s,{burn:2,poison:3,freeze:1,shock:1,bleed:2,curse:1}[s],true)}
-  if(ev.heal)heal(ev.heal);if(ev.block){S.block+=ev.block;floatAt($('block'),'防御+'+ev.block,'#8cf')}postFx(ev,dmg);await abilityAfter(ev,played);
+  if(ev.heal)heal(ev.heal);if(ev.block){S.block+=ev.block;floatAt($('block'),'防御+'+ev.block,'#8cf');window.GFX&&GFX.player('guard')}postFx(ev,dmg);await abilityAfter(ev,played);
   els.forEach((el,i)=>{el.classList.remove('score','dim');el.style.animationDelay=(i*50)+'ms';el.classList.add('toss')});S.discard.push(...played.filter(c=>!c.joker&&!c._broke));say(`${ev.name}！ ${dmg} ダメージ`,'#fd8');render();
   await wait(800);
   if(await reap())return win();
@@ -1774,10 +1784,10 @@ async function orderCheck(ev,played){if(SYSK!=='trump'||!S.order||S.orderDone)re
   for(let c of played){if(c.joker)c=ev.sub&&ev.sub.get(c);if(!c)continue;const t=S.order.find(t=>!t.lit&&c.r===t.r&&c.s===t.s);if(t){t.lit=true;got++}}
   if(got){SFX.upgrade();render();const ab=$('ability');if(ab)ab.animate([{transform:'scale(1.15)',filter:'brightness(2)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:350})}
   if(S.order.every(t=>t.lit)){S.orderDone=true;render();say('ロイヤル・オーダー達成！','#ffe040');await wait(450);await finalRoyal()}}
-async function finalRoyal(){const e=S.enemy,sp=$('enemySprite');
-  await cutIn(CHARS.trump.img==='ch_ace'&&BGPIC.ace_cut?'ace_cut':'ch_ace','ファイナル・ロイヤル','― 五つの運命を、この一太刀に ―');
+async function finalRoyal(){const e=S.enemy,sp=$('enemySprite');const fx=!!(window.GFX&&GFX.on()),pk=CHARS.trump.img==='ch_ace'&&BGPIC.ace_cut?'ace_cut':'ch_ace';
+  if(!(fx&&await GFX.cutin('finisher_black',{pic:pk,title:'ファイナル・ロイヤル',sub:'― 五つの運命を、この一太刀に ―',theme:'blood'})))await cutIn(pk,'ファイナル・ロイヤル','― 五つの運命を、この一太刀に ―');
   const f=S.floor,d=Math.round(72*Math.pow(1.45,f)*2.6*hpM());
-  for(let i=0;i<5;i++){slash(sp,i);SFX.hit(400+i*200,5);shake(8+i*3);if(i===4)flash('rgba(255,255,255,.8)');await wait(110)}
+  for(let i=0;i<5;i++){if(fx)GFX.royalSlash(sp,i);else slash(sp,i);SFX.hit(400+i*200,5);shake(8+i*3);if(i===4)flash('rgba(255,255,255,.8)');await wait(110)}
   burst(sp,[0,1,2,3],60);aura('hitBig',700);let real=d;if(e.shield){e.shield=0}e.curhp-=real;
   floatNum(sp,d+'!!',GOLD,9);shake(26);SFX.combo(9);say(`ファイナル・ロイヤル！ ${d} ダメージ`,'#ffe040');render();await wait(900)}
 function slash(el,i){const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;const s=document.createElement('div');s.className='slash';const L=Math.max(r.width,260)*1.5,ang=[-32,28,-8,58,-62][i];
@@ -1796,12 +1806,13 @@ async function cutIn(img,title,sub){const o=document.createElement('div');o.clas
   band.animate([{transform:'translateX(0) skewY(-7deg)'},{transform:'translateX(130%) skewY(-7deg)'}],{duration:200,easing:'ease-in',fill:'forwards'});
   tt.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'});await wait(200);await bg.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'}).finished;o.remove()}
 async function tick(t,isEnemy){const st=t.st;const el=isEnemy?$('enemySprite'):$('phpText');let dmg=0;
-  if(st.burn>0){const d=st.burn*3;dmg+=d;floatAt(el,'燃焼 -'+d,'#f84',2);st.burn=Math.floor(st.burn/2);SFX.elem('burn')}
-  if(st.poison>0){dmg+=st.poison;floatAt(el,'毒 -'+st.poison,'#c6f',2,20);st.poison--;SFX.elem('poison')}
+  if(st.burn>0){const d=st.burn*3;dmg+=d;floatAt(el,'燃焼 -'+d,'#f84',2);st.burn=Math.floor(st.burn/2);SFX.elem('burn');window.GFX&&GFX.status(isEnemy,'burn')}
+  if(st.poison>0){dmg+=st.poison;floatAt(el,'毒 -'+st.poison,'#c6f',2,20);st.poison--;SFX.elem('poison');window.GFX&&GFX.status(isEnemy,'poison')}
+  if(st.shock>0&&window.GFX)GFX.status(isEnemy,'shock');
   if(dmg){if(isEnemy)t.curhp-=dmg;else S.hp-=dmg;render();await wait(450)}
   ['shock','bleed','curse'].forEach(k=>{if(st[k]>0)st[k]--});if(isEnemy&&st.bless>0){t.curhp=Math.min(t.hp,t.curhp+st.bless*2);st.bless--}}
 async function enemyAct(){const e=S.enemy;if(e.skip){e.skip=0;e.turn++;say(`${e.name}の行動はスキップされた！`,'#4cf');floatAt($('enemySprite'),'SKIP','#4cf',4);await wait(500);return}const a=e.pattern[e.turn%e.pattern.length];e.turn++;const sp=$('enemySprite');
-  if(e.st.freeze>=3){e.st.freeze-=3;say(`${e.name} は凍りついて動けない！`,'#8ef');SFX.elem('freeze');floatAt(sp,'凍結！','#8ef',3);S.block=0;return}
+  if(e.st.freeze>=3){e.st.freeze-=3;say(`${e.name} は凍りついて動けない！`,'#8ef');SFX.elem('freeze');window.GFX&&GFX.status(true,'freeze');floatAt(sp,'凍結！','#8ef',3);S.block=0;return}
   e.shield=0;e.tc=(e.tc||0)+1;if(e.tc>(dl(6)?4:6)){const g=1+Math.floor(S.floor/3);e.str+=g;floatAt(sp,'怒り！攻撃+'+g,'#f44',2,-20)}
   const hitP=async(v,pc)=>{v+=e.str;if(e.st.shock>0)v*=.7;if(S.st.curse>0)v*=1.3;v=Math.round(v);
     await attackAnim(e,v>=25);SFX.enemy(v>=25);
@@ -2227,8 +2238,9 @@ const META={
      this.pop(`<img class="m-evbig" src="${this.img('ev_banner')}"><div class="m-t">${dec?'冬の札まつり':(new Date().getMonth()+1)+'月イベント'}</div>${dec?`<div class="m-note2">12月1日〜12月31日</div><div class="m-list"><div class="m-row2"><div class="m-qn">期間中、ログインボーナスが2倍</div><b class="m-v">開催中</b></div><div class="m-row2${e.got?' off':''}"><div class="m-qn">12月に冒険を5回<div class="m-qb"><i style="width:${v/5*100}%"></i></div><small>${v}/5</small></div><button class="m-buy s" data-a="ev"${v>=5&&!e.got?'':' disabled'}><img src="${this.img('cr_1')}">100${e.got?' ✓':''}</button></div></div>`:'<div class="m-note2">準備中</div>'}`,
      d=>{const b=d.querySelector('[data-a=ev]');if(b)b.onclick=()=>{const e=this.evGet();if(e.got||(e.adv||0)<5)return;e.got=1;LS.set('k52_ev',JSON.stringify(e));this.addCr(100);this.sfx();d.remove();this.p_event();this.top()}})},
    /* ---- menu */
-   p_menu(){this.pop(`<div class="m-t">メニュー</div><div class="m-mlist"><button class="m-mi" data-a="snd">サウンド：${typeof muted!=='undefined'&&muted?'OFF':'ON'}</button><button class="m-mi" data-a="how">あそびかた</button><button class="m-mi" data-a="title">タイトルへ</button></div><div class="m-note2">五界の札使い　ver.2026.12</div>`,
+   p_menu(){this.pop(`<div class="m-t">メニュー</div><div class="m-mlist"><button class="m-mi" data-a="snd">サウンド：${typeof muted!=='undefined'&&muted?'OFF':'ON'}</button>${window.GFX?`<button class="m-mi" data-a="fx">エフェクト：${GFX.on()?'ON':'OFF'}</button>`:''}<button class="m-mi" data-a="how">あそびかた</button><button class="m-mi" data-a="title">タイトルへ</button></div><div class="m-note2">五界の札使い　ver.2026.12</div>`,
      d=>{d.querySelector('[data-a=snd]').onclick=()=>{try{$('muteBtn').click()}catch(e){}d.remove();this.p_menu()};
+       const fb=d.querySelector('[data-a=fx]');if(fb)fb.onclick=()=>{this.sfx();GFX.set(!GFX.on());d.remove();this.p_menu()};
        d.querySelector('[data-a=how]').onclick=()=>{this.sfx();d.remove();this.pop(`<div class="m-t">あそびかた</div><div class="m-how">手札から札をえらんで役をつくり、敵を攻撃。\n強い役ほど大ダメージ。\n全十五階層の迷宮の奥をめざそう。</div>`)};
        d.querySelector('[data-a=title]').onclick=()=>{this.sfx();d.remove();this.title()}})},
    /* ---- home motion: falling snow / sparkles / drifting cards (ChatGPT sprites) */
