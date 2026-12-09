@@ -194,7 +194,7 @@ button.play{border-image:none;background:linear-gradient(180deg,#ff6a96,#b0204e)
 .card.score{outline:none;filter:drop-shadow(0 0 8px #f0f)}
 .particle{border-radius:50%}
 #hand{overflow-x:clip;overflow-y:visible;position:relative}
-.gn{font-size:21px!important;font-family:"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-weight:900;font-size:19px;letter-spacing:.08em;white-space:nowrap;color:#fff4e0;text-shadow:0 0 1px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 2px 6px rgba(0,0,0,.9),0 0 10px rgba(255,180,90,.35)}
+.gn{font-size:21px!important;font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-weight:900;font-size:19px;letter-spacing:.08em;white-space:nowrap;color:#fff4e0;text-shadow:0 0 1px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 2px 6px rgba(0,0,0,.9),0 0 10px rgba(255,180,90,.35)}
 .gn.guard{color:#ffd84a;text-shadow:0 0 1px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 0 12px rgba(255,200,60,.6)}
 .gn.boss{color:#ff9cff;text-shadow:0 0 1px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,0 0 14px rgba(255,80,255,.7)}
 .gn.pc{color:var(--c,#fff)}
@@ -288,7 +288,7 @@ const mctx=document.createElement('canvas').getContext('2d');
 function wrapLines(text,size,maxW){mctx.font=`${FW('bold')}${size}px ${UIF}`;const out=[];String(text).split('\n').forEach(par=>{if(!maxW){out.push(par);return}let line='';for(const ch of par){if(mctx.measureText(line+ch).width>maxW&&line){out.push(line);line=ch}else line+=ch}out.push(line)});return out}
 const DPR=Math.max(2,Math.ceil(window.devicePixelRatio||1));
 function FW(w){return document.body&&document.body.classList.contains('dotmode')?'':w+' '}
-let UIF='"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif';
+let UIF='"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif';
 function pxText(text,o={}){const size=o.size||12,scale=o.scale||2,lh=o.lh||1.45,R=Math.ceil(scale*DPR);
   const mW=o.maxW?o.fit?o.maxW:Math.min(o.maxW,Math.max(180,innerWidth-(o.maxW>=400?112:40))):0;const lines=wrapLines(text,size,mW?mW/scale:0);mctx.font=`${FW('bold')}${size}px ${o.font||UIF}`;
   const pad=2,w=Math.ceil(Math.max(1,...lines.map(l=>mctx.measureText(l).width)))+pad*2,lhp=Math.round(size*lh),h=lines.length*lhp+pad*2;
@@ -2585,6 +2585,8 @@ body.dotmode .f-info{background:rgba(8,4,16,.82)!important;border-top:2px solid 
 /* dot mode: every DOM text in the pixel font, no fake bold, no smoothing */
 body.dotmode,body.dotmode *{font-family:"DotGothic16",monospace!important;font-synthesis:none;-webkit-font-smoothing:none}
 </style>
+<style id="uiFontCSS">button,h1,h2,h3,.gn{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif}
+body.dotmode #meta,body.dotmode #meta *:not(.m-wr):not(.m-wr *),body.dotmode button,body.dotmode button *,body.dotmode .gn,body.dotmode h1,body.dotmode h2,body.dotmode h3{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif!important;-webkit-font-smoothing:antialiased}</style>
 <style id="homeCarCSS">
 /* home: one big character per screen, swipe to choose */
 #meta #m-home.on{display:block;padding:0!important;overflow:hidden}
@@ -2664,5 +2666,10 @@ body.dotmode,body.dotmode *{font-family:"DotGothic16",monospace!important;font-s
 .g-card.q2{box-shadow:0 0 10px var(--rc)}.g-card.q3{box-shadow:0 0 18px var(--rc);animation:gIn .45s both,tShine 2s ease-in-out infinite .5s}
 @keyframes gIn{from{opacity:0;transform:scale(.3) rotateY(90deg)}}
 </style>
+<script id="uiFontJS">(function(){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&display=swap';
+const css=new Promise(r=>{l.addEventListener('load',r,{once:true});l.addEventListener('error',r,{once:true});setTimeout(r,5000)});document.head.appendChild(l);
+css.then(()=>{if(!document.fonts)return;const t=[...new Set([...document.scripts].map(x=>x.text.replace(/data:[^"'`]+/g,'')).join('').match(/[^\x00-\x7f]/g)||[])].join('')+'0123456789+-%';
+return Promise.all(['500','700','800'].map(w=>document.fonts.load(w+' 16px "Shippori Mincho B1"',t)))}).then(()=>{if(document.body.classList.contains('dotmode'))return;
+try{for(const k in cardCache)delete cardCache[k]}catch(e){}try{artRefresh()}catch(e){}try{setHelp()}catch(e){}try{renderHand&&renderHand()}catch(e){}},()=>{})})();</script>
 </body>
 </html>
