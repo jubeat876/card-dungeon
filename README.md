@@ -21,6 +21,10 @@
 | card-dungeon-ドット版.html | ドット絵時代の旧版 |
 | index.html | 本体へ飛ぶ入口（GitHub Pages用） |
 | tools/ | 画像取り込み・パッチ用の補助スクリプトとメモ |
+| docs/設計メモ_五界の札使い.md | ゲームの仕様・セーブ・保留中のことのまとめ |
+| ios/ | iOSアプリの殻（Xcode、WKWebView＋StoreKit）。`sync.sh` でゲームを取り込む |
+| android/ | Androidアプリの殻（Kotlin WebView＋Play Billing）。`sync.sh` でゲームを assets に取り込む |
+| title-candidates.html, title-candidates/ | タイトル画面の候補案 |
 
 ## メモ
 - ゲーム内の絵はすべて ChatGPT で生成
