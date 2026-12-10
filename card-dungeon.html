@@ -1553,7 +1553,7 @@ function markSeen(id){seen.add(id);LS.set('k52_seen',JSON.stringify([...seen]))}
 let DLV=1,DMAX=Math.max(1,Math.min(10,+(LS.get('k52_dlv')||1)));
 const DLVTXT=['入門：敵の攻撃・体力が弱め。戦闘後に体力6回復。捨て直し2回','敵が少し強くなる','普通の戦闘後の回復がなくなる','捨て直しが1回になる','ショップの値段+30%','敵が5ターン目から怒りだす','最大体力-5で始まる','階層の主の体力+20%','ジョーカーが出にくくなる（半分）','ラスボスが真の力を出す（体力+30%・攻撃+15%）'];
 const dl=n=>DLV>=n;const atkM=()=>(.7+.07*(DLV-1))*2,hpM=()=>(.8+.06*(DLV-1))*2;
-async function chooseLevel(){if(DMAX<=1){DLV=1;return}
+async function chooseLevel(){if(window.HUB&&HUB.pickLv){DLV=Math.max(1,Math.min(DMAX,HUB.pickLv));HUB.pickLv=0;return}/* ホームで選んだ章 */if(DMAX<=1){DLV=1;return}
   const items=DLVTXT.map((t,i)=>({n:'Lv'+(i+1),d:i+1>DMAX?'（未解放）':t,col:i+1>DMAX?'#666':i>=7?'#f66':i>=4?'#fa6':'#fd8'}));
   while(true){const i=await choiceScreen('ダンジョンレベル',`クリアするたびに1段階ずつ解放される（最大10）。\n上のレベルは下の条件をすべて含む。`,items,{skip:false});if(i<DMAX){DLV=i+1;return}SFX.click()}}
 const PROLOGUE=()=>{const C=CHARS[SYSK];return `ある日、五つの次元で、同じ瞬間に札が光った。\nトランプの国、麻雀の郷、星詠みの塔、クロマシティ、月影の里――\n\n${C.home}の${C.n}が目をあけると、そこは石造りの迷宮だった。\n\n「ようこそ、札の迷宮へ」\nどこからか、道化師の声がひびく。\n「帰りたければ、鍵を見つけることだね。\n　この迷宮のどこかに、一枚だけあるよ」\n\n――全十五階層。${C.n}は${C.t}の札を握りしめ、階段に足をかけた。`};
@@ -1678,7 +1678,7 @@ function renderFoe(e){
   if(e.str){const w2=document.createElement('div');w2.className='st';w2.appendChild(icon('buff',2));w2.appendChild(numCanvas('+'+e.str,{scale:2,colors:REDN}));wk.appendChild(w2)}
   statusRow($('eStatus'),e.st)}
 function renderRest(){const e=S.enemy;
-  T($('floorInfo'),`Lv${DLV} ${S.floor+1}/15階 ${S.battle===1?'主':'1'} 山札${S.deck.length} 金${S.gold}`,{size:12,scale:2,color:'#ccb'});
+  T($('floorInfo'),S.mode&&window.HUB?HUB.info():`Lv${DLV} ${S.floor+1}/15階 ${S.battle===1?'主':'1'} 山札${S.deck.length} 金${S.gold}`,{size:12,scale:2,color:'#ccb'});
   const rl=$('relics');rl.innerHTML='';S.sins.forEach(id=>{const s=SINS.find(x=>x.id===id);const ch=document.createElement('span');ch.className='chip sin';ch.title=s.n+'：'+s.d;ch.appendChild(pxText(s.n,{size:12,scale:1,color:s.col}));rl.appendChild(ch)});
   S.relics.forEach(id=>{const r=RELICS.find(x=>x.id===id);const k=r.img||'it_'+RELICS.indexOf(r);const ch=document.createElement('span');ch.className='relic';tip(ch,r.n,relD(r));if(BGPIC[k]){const im=document.createElement('img');im.src=BGPIC[k].src;ch.appendChild(im)}else ch.appendChild(pxText(r.n.slice(0,2),{size:12,scale:1,color:'#fd8'}));rl.appendChild(ch)});
   statusRow($('pStatus'),S.st);
@@ -1863,6 +1863,7 @@ async function phase2(){const e=S.enemy;e.phase=2;SFX.phase();BGM.play('final2')
 
 /* ===================== 報酬 ===================== */
 async function win(){META.q('kill',(S.foes||[1]).length);S.busy=true;focusFoe(S.enemy);if(S.enemy.guard)BGM.stop();const sp=$('enemySprite');flash('rgba(255,255,255,.6)');shake(S.enemy.guard?18:10);SFX.win();await deathAnim(S.enemy);await wait(1100);resetAct();
+  if(S.mode&&window.HUB)return HUB.won();/* 塔・日替わりダンジョン（meta/hub.js） */
   const e=S.enemy;if(e.boss)return ending();
   const f=S.floor;if(e.guard){S.maxhp+=3;S.hp=Math.min(S.maxhp,S.hp+8)}else if(!dl(3))S.hp=Math.min(S.maxhp,S.hp+6);if(S.eq&&S.eq.bheal)S.hp=Math.min(S.maxhp,S.hp+S.eq.bheal);
   await story((S.foes&&S.foes.length>1)?`魔物の群れ（${S.foes.length}体）をたおした！`:`${e.name} をたおした！`,`${e.guard?'体力が8回復した。\n最大体力+3！':dl(3)?'（回復はない。先を急げ）':'体力が6回復した。'}\n\n戦利品を手に入れた……`,['戦利品を見る'],e);
@@ -1920,7 +1921,7 @@ async function relicScreen(){const pool=shuffle(RELICS.filter(r=>!S.relics.inclu
 async function sinScreen(){const pool=shuffle(SINS.filter(s=>!S.sins.includes(s.id))).slice(0,3);if(!pool.length)return;SFX.sin();
   const i=await choiceScreen('七つの大罪','黒い祭壇が、ささやく。\n「力がほしいか。代わりに、何かを差し出せ」\n大罪と契約すると、強い力と重い代償を得る（一生消えない）。',pool.map(s=>({n:s.n,d:s.d,col:s.col,node:pxText('罪',{size:16,scale:3,color:s.col,shadow:'#000'})})),{skip:'契約しない'});
   if(i>=0){const s=pool[i];S.sins.push(s.id);if(s.id==='lust'){S.maxhp-=15;S.hp=Math.min(S.hp,S.maxhp)}SFX.sin();flash('rgba(200,0,40,.5)')}}
-function lose(){BGM.stop();SFX.lose();HERO.pose('down',0);S.busy=true;const dl_=speak('die',true);story('力尽きた……',`${CHARS[SYSK].n}「${dl_}」\n\n第${S.floor+1}階層で、あなたの札は尽きた。\n\n遠くで道化師の笑い声がきこえる。\n「残念！ でも、またおいでよ」\n\n（ゲーム達成率：${achv().all}%）`,['もう一度、最初から']).then(META.endRun)}
+function lose(){if(S.mode&&window.HUB)return HUB.lost();BGM.stop();SFX.lose();HERO.pose('down',0);S.busy=true;const dl_=speak('die',true);story('力尽きた……',`${CHARS[SYSK].n}「${dl_}」\n\n第${S.floor+1}階層で、あなたの札は尽きた。\n\n遠くで道化師の笑い声がきこえる。\n「残念！ でも、またおいでよ」\n\n（ゲーム達成率：${achv().all}%）`,['もう一度、最初から']).then(META.endRun)}
 function ending(){BGM.stop();const nu=DLV>=DMAX&&DMAX<10;if(nu){DMAX++;LS.set('k52_dlv',DMAX)}const a=achv(),C=CHARS[SYSK];const lv=nu?'★ ダンジョンLv'+DMAX+' が解放された！ ★\n\n':'';
   const sins='契約した大罪：'+(S.sins.map(id=>SINS.find(s=>s.id===id).n).join('、')||'なし');
   if(a.all>=80){LS.set('k52_clear','1');story('次元の鍵札',`${lv}黒い王冠が砕けた瞬間、迷宮じゅうの札が光りだした。\n\n出会ってきたモンスター、刻んできた刻印、拾ってきた道具――\nそのすべての記憶が集まって、一枚の金色の札になった。\n\n――次元の鍵札。\n\n扉が開く。五つの光が、それぞれの世界へ帰っていく。\n${C.n}は、最後に一度だけふりかえった。\n\n★★ GAME CLEAR ★★\n\nゲーム達成率：${a.all}%　${sins}`,['もう一度あそぶ'],{img:'ch_key'}).then(META.endRun);
@@ -2194,7 +2195,7 @@ const EQ={
       case'pet':if(r===0)o.pdef=R([3,3,3,3]);if(r===1)o.pdmg=R([4,4,4,4]);if(r===2)o.pheal=R([3,3,3,3]);if(r===3){o.pdmg=R([8,8,8,8]);o.pdef=R([4,4,4,4])}break;
       case'deck':o.jk=[1,1,2,3][r];o.gold=R([0,30,40,60]);break}
     Object.keys(o).forEach(k=>{if(!o[k])delete o[k]});return o},
-  LB:{hp:'HP',def:'防御',atk:'攻撃',hand:'手札',disc:'引き直し',bheal:'勝利後の回復',pdmg:'追撃',pdef:'毎ターン防御',pheal:'毎ターン回復',jk:'ジョーカー',gold:'金貨'},
+  LB:{hp:'HP',def:'防御',atk:'攻撃',hand:'手札',disc:'引き直し',bheal:'勝利後の回復',pdmg:'追撃',pdef:'毎ターン防御',pheal:'毎ターン回復',jk:'ジョーカー',gold:'開始コイン'},
   fmt(o){return Object.entries(o).map(([k,v])=>this.LB[k]+(k==='atk'?' +'+v+'%':' +'+v)).join('　')},
   stats(k){const e=this.eqOf(k),v=this.inv(),t={};Object.values(e).forEach(u=>{const it=v.find(x=>x.u===u);if(it){const o=this.st(it);for(const q in o)t[q]=(t[q]||0)+o[q]}});return t},
   apply(){const t=this.stats(SYSK);S.eq=t;if(t.hp){S.maxhp+=t.hp;S.hp+=t.hp}if(t.gold)S.gold+=t.gold},
@@ -2215,7 +2216,7 @@ const META={
   SHOP:[
     {id:'art',n:'イラスト版',ic:'tab_home',pic:true,yen:0,own:()=>ART.owned(),buy:()=>{LS.set('k52_art_owned','1');setArt('art')}},
     {id:'hp',n:'次の冒険 HP+10',ic:'cr_1',cr:30,buy:()=>LS.set('k52_b_hp',String(+(LS.get('k52_b_hp')||0)+10))},
-    {id:'gold',n:'次の冒険 金貨+50',ic:'ic_gold',cr:20,buy:()=>LS.set('k52_b_gold',String(+(LS.get('k52_b_gold')||0)+50))},
+    {id:'gold',n:'次の冒険 コイン+50',ic:'ic_gold',cr:20,buy:()=>LS.set('k52_b_gold',String(+(LS.get('k52_b_gold')||0)+50))},
     {id:'box',n:'宝箱',ic:'ic_gift',cr:100,soon:true}],
   PAY:[
     ...['mahjong','tarot','colors','hana'].map(k=>({get id(){return 'ch_'+k},get n(){return META.chItem(k).n},get ic(){return CHARS[k].img},pid:'jp.gokai.fudatsukai.ch_'+k,yen:1100,own:()=>!META.locked(k),buy:()=>LS.set('k52_ch_'+k,'1')})),
@@ -2610,6 +2611,8 @@ META.css=function(){const st=document.createElement('style');st.textContent=`
 
 Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Object.assign(ART.all.ai,AIPIC);applyArt(ART.mode());META.css();META.title();if(IAP.on){META.PAY.forEach(x=>{if(x.yen!=null&&!x.pid)x.soon=true});IAP.ask()}});
 </script>
+<!-- ホーム・装備・育成・ダンジョン・ショップ（2026-12 アップデート）。無くてもゲームは前のまま動く -->
+<script src="meta/hub.js"></script>
 <script>/*FIT_GAME 2026-12-09: whole dungeon screen fits one screen, no scrolling*/
 (function(){const g=document.getElementById('game');if(!g)return;let z=1,busy=false;
 const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,w=Math.max(g.scrollWidth,r.width/z);
