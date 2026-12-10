@@ -1303,13 +1303,29 @@ function cardEl(c,sk){const im=document.createElement('img');im.className='card'
 /* ===================== データ ===================== */
 const HANDS={high:{n:'ハイカード',c:5,m:1,lv:0},pair:{n:'ペア',c:10,m:2,lv:1},s3:{n:'3枚ストレート',c:18,m:2,lv:1},s4:{n:'4枚ストレート',c:28,m:3,lv:2},two:{n:'ツーペア',c:20,m:2,lv:2},three:{n:'スリーカード',c:30,m:3,lv:3},
   straight:{n:'ストレート',c:30,m:4,lv:4},flush:{n:'フラッシュ',c:35,m:4,lv:5},full:{n:'フルハウス',c:40,m:4,lv:6},four:{n:'フォーカード',c:60,m:7,lv:7},
-  sf:{n:'ストレートフラッシュ',c:100,m:8,lv:8},royal:{n:'ロイヤルストレートフラッシュ',c:150,m:10,lv:9}};
+  five:{n:'ファイブカード',c:120,m:9,lv:8},sf:{n:'ストレートフラッシュ',c:100,m:8,lv:8},royal:{n:'ロイヤルストレートフラッシュ',c:150,m:10,lv:9}};
 const RELICS=[{id:'pair',n:'赤いお守り',d:'ペア・ツーペアの倍率+2'},{id:'iron',n:'鉄の指輪',d:'毎ターン防御+5'},{id:'dice',n:'賭博師のサイコロ',d:'捨て直し回数+1'},
  {id:'star',n:'星のかけら',d:'フラッシュ系の倍率+3'},{id:'stair',n:'階段の地図',d:'ストレート系の倍率+3'},{id:'blood',n:'血の誓い',d:'♥の回復が2倍'},
  {id:'crown',n:'古い王冠',d:'J・Q・Kのチップ+8'},{id:'chain',n:'連鎖の鎖',d:'COMBOの伸びが2倍'},{id:'bag',n:'大きな鞄',d:'手札+1枚'},
  {id:'spring',n:'命の泉',d:'最大体力+15して全回復'},{id:'three',n:'三つ目の鴉',d:'スリーカード以上の倍率+2'},{id:'ace',n:'始まりのA',d:'Aを使うとチップ+15'},
  {id:'prism',n:'七色のプリズム',d:'与える状態異常+1'},{id:'amulet',n:'厄除けの護符',d:'受ける状態異常-1'},
- {id:'glove',n:'盗賊の手袋',d:'捨て直しで一度に捨てられる枚数+1（3→4枚）',img:'it_16'}];
+ {id:'glove',n:'盗賊の手袋',d:'捨て直しで一度に捨てられる枚数+1（3→4枚）',img:'it_16'},
+ /* 役の効果・マークに関係するアイテム（絵はまだ無い：img のキーが BGPIC に無いあいだは文字・星のアイコンで出る） */
+ {id:'twin',n:'双子の鏡',d:'ペア・ツーペアの効果が2倍（手札+2／捨て直し+2回）',img:'it_twin'},
+ {id:'trident',n:'三叉の槍',d:'スリーカードのダメージ+50%。敵の防御を壊したときは×2',img:'it_trident'},
+ {id:'grail',n:'ハートの聖杯',d:'♥で満タンを超えて回復した分×2を、次の攻撃のチップに足す（最大+100）',img:'it_grail'},
+ {id:'dshield',n:'ダイヤの盾',d:'余った防御が次のターンに残る（最大50）',img:'it_dshield'},
+ {id:'sword',n:'スペードの剣',d:'♠を3枚以上使うと会心（ダメージ×1.5）',img:'it_sword'},
+ {id:'clover',n:'四つ葉のクローバー',d:'♣1枚ごとに20%で、敵に呪い（受けるダメージ+30%）',img:'it_clover'},
+ {id:'rjoker',n:'虹色のジョーカー',d:'戦闘ごとにジョーカーが1枚まざり、引きやすくなる（ファイブカードが作れる）',img:'it_rjoker',only:'trump'}];
+/* 役の固有効果（全キャラ共通）。handKind で役 → 効果の種類、HXD が説明 */
+const HXD={pair:'次のターン手札+1',two:'捨て直し+1回',short:'COMBOが1つ多く伸びる',three:'敵の防御を壊す',straight:'全体攻撃',flush:'マークの効果×2',full:'マークの効果×2',four:'敵が1ターン動けない',five:'ダメージ×2の全体攻撃',sf:'マークの効果×2＋全体攻撃'};
+function handKind(key,H,n){if(['pair','two','three','full','four','five'].includes(key))return key;if(key==='sf'||key==='royal')return'sf';if(key==='s3'||key==='s4')return'short';
+  if(H.cat==='straight')return n>=5?'straight':'short';if(H.cat==='flush')return'flush';return null}
+const HXALL=['straight','five','sf'],HXSUIT2=['flush','full','sf'];
+const hxText=hx=>!hx||!HXD[hx]?'':has('twin')&&hx==='pair'?'次のターン手札+2':has('twin')&&hx==='two'?'捨て直し+2回':HXD[hx];
+const HXLINE={trump:'役の効果：ペア 次の手札+1／ツーペア 捨て直し+1／3〜4枚ストレート COMBO+1／スリーカード 防御破壊／ストレート 全体攻撃／フラッシュ・フルハウス マーク効果×2／フォーカード 敵1ターン停止／ファイブカード ×2全体攻撃／ストレートフラッシュ以上 マーク効果×2＋全体攻撃',
+  other:'役の効果：ペア 次の手札+1／ツーペア 捨て直し+1／スリーカード 防御破壊／フルハウス マーク効果×2／フォーカード 敵1ターン停止／連番の役 COMBO+1（5枚なら全体攻撃）／同じ種類の役 マーク効果×2'};
 const discMax=()=>3+(has('glove')?1:0);
 const SINS=[{id:'pride',n:'傲慢',col:'#f0c040',d:'倍率×2。ただしハイカードとペアでは攻撃できない'},
  {id:'greed',n:'強欲',col:'#40d080',d:'カード強化が毎回2回。そのかわり敵の体力+25%'},
@@ -1442,25 +1458,27 @@ for(const k in RKF){(DUPH[k]||[]).forEach(d=>delete SYSTEMS[k].H[d]);Object.assi
 function rankHands(a,rk){const n=a.length;if(n<2)return[];const rs=a.map(rk);if(rs.some(r=>r==null))return[];const g={};rs.forEach(r=>g[r]=(g[r]||0)+1);const v=Object.values(g).sort((p,q)=>q-p),k=[];
   if(n===2&&v[0]===2)k.push('pair');if(n===3&&v[0]===3)k.push('three');if(n===4&&v[0]===4)k.push('four');if(n===4&&v[0]===2&&v[1]===2)k.push('two');if(n===5&&v[0]===3&&v[1]===2)k.push('full');return k}
 /* 共通：役の決定とカード1枚ずつの効果 */
-function cardFx(c,sc){const f={chip:cardChip(c),madd:0,xm:1,heal:0,block:0,post:{}};
-  if(c.s===1)f.heal+=has('blood')?4:2;if(c.s===2)f.block+=3;if(c.s===3)f.madd+=.5;
+function cardFx(c,sc,dbl){const f={chip:cardChip(c),madd:0,xm:1,heal:0,block:0,post:{}};const k=dbl?2:1;/* dbl：フラッシュ・フルハウスなどでマークの効果×2 */
+  if(c.s===0&&dbl)f.chip+=6;if(c.s===1)f.heal+=(has('blood')?4:2)*k;if(c.s===2)f.block+=3*k;if(c.s===3)f.madd+=.5*k;
   const e=c.en;if(e==='ruby')f.madd+=2;if(e==='rainbow')f.xm*=1.5;if(e==='legend')f.xm*=3;if(e==='steel')f.block+=8;if(e==='emerald')f.heal+=5;if(e==='glass')f.xm*=2;if(e==='lucky'){f.madd+=1;f.post.coin=(f.post.coin||0)+5}
   if(e==='vamp')f.post.vamp=1;if(e==='clock')f.post.clock=(f.post.clock||0)+1;if(e==='glass')f.post.glass=[...(f.post.glass||[]),c];
   if(SYS().fx)SYS().fx(c,f,sc||[]);if(SYSK==='mahjong'&&S.dora&&c.s===S.dora.s&&c.r===S.dora.r&&!c.joker)f.xm*=2;if(e==='echo'){f.chip*=2;f.madd*=2;f.heal*=2;f.block*=2}return f}
 function scoreEv(key,H,scoring){let bm=H.m;
   if(has('pair')&&H.cat==='pair')bm+=2;if(has('star')&&(H.cat==='flush'||key==='sf'||key==='royal'))bm+=3;if(has('stair')&&(H.cat==='straight'||key==='sf'||key==='royal'||key==='s3'||key==='s4'))bm+=3;if(has('three')&&H.lv>=3)bm+=2;
   if(sin('wrath'))bm+=Math.floor((S.maxhp-S.hp)/10);
-  let chips=H.c,mult=bm,xm=1,heal=0,block=0;const atts=[],post={};
-  scoring.forEach(c=>{const f=cardFx(c,scoring);chips+=f.chip;mult+=f.madd;xm*=f.xm;heal+=f.heal;block+=f.block;if(c.at)atts.push(c.at);
+  const hx=handKind(key,H,scoring.length),sd=HXSUIT2.includes(hx);const xc=has('grail')&&S.ovf>0?Math.min(100,S.ovf*2):0;
+  let chips=H.c+xc,mult=bm,xm=1,heal=0,block=0;const atts=[],post={};
+  scoring.forEach(c=>{const f=cardFx(c,scoring,sd);chips+=f.chip;mult+=f.madd;xm*=f.xm;heal+=f.heal;block+=f.block;if(c.at)atts.push(c.at);
     for(const[k,v]of Object.entries(f.post))post[k]=Array.isArray(v)?[...(post[k]||[]),...v]:typeof v==='number'?(post[k]||0)+v:v});
   if(SYSK==='colors'&&S.lastC&&scoring.some(c=>c.s===4||S.lastC.s===4||c.s===S.lastC.s||c.r===S.lastC.r))mult+=3;
   if(SYSK==='hana'&&moonPhase()===3)xm*=2;
   if(sin('pride'))xm*=2;
-  return{key,name:H.n,lv:H.lv,base:H.c,baseMult:bm,chips,mult:mult*xm,scoring,heal,block,atts,post}}
+  {const t=has('twin')?2:1;if(hx==='pair')post.handp=(post.handp||0)+t;if(hx==='two')post.clock=(post.clock||0)+t;if(hx==='three')post.breakShield=1;if(hx==='four')post.skip=1}
+  return{key,name:H.n,lv:H.lv,base:H.c,baseMult:bm,chips,mult:mult*xm,scoring,heal,block,atts,post,hx,sd,xc,all:HXALL.includes(hx)}}
 function evalSys(cards){if(!cards.length)return null;const Y=SYS();let best=null;
   for(const sub of combos(cards))for(const k of [...Y.classify(sub),...(Y.state?Y.state(sub):[]),...(Y.rk?rankHands(sub,Y.rk):[])]){const H=Y.H[k];if(!H)continue;const sc=H.lv*1e6+H.c*H.m*10+sub.reduce((t,c)=>t+cardChip(c),0);if(!best||sc>best.sc)best={sc,k,sub}}
   return scoreEv(best.k,Y.H[best.k],best.sub)}
-function relD(r){if(SYSK==='trump')return r.d;const C=CHARS[SYSK];return r.d.replace('♥',C.s[1]).replace('ペア・ツーペア','ペア系の役').replace('フラッシュ系','同じ種類の役').replace('ストレート系','連番の役')
+function relD(r){if(SYSK==='trump')return r.d;const C=CHARS[SYSK];return r.d.replace(/[♠♥♦♣]/g,m=>C.s['♠♥♦♣'.indexOf(m)]).replace('ペア・ツーペア','ペア系の役').replace('フラッシュ系','同じ種類の役').replace('ストレート系','連番の役')
   .replace('J・Q・K',{mahjong:'字牌',tarot:'宮廷札',colors:'記号札',hana:'光札'}[SYSK]).replace('Aを使うと',{mahjong:'一の牌を使うと',tarot:'エースを使うと',colors:'0を使うと',hana:'1月の札を使うと'}[SYSK])}
 /* カードの絵 */
 function sysCardURL(c){const key=[SYSK,c.r,c.s,c.v||0,c.en||'',c.at||''].join('-');if(cardCache[key])return cardCache[key];const W=136,H=192;let cv,x;
@@ -1523,7 +1541,7 @@ async function chooseChar(){const ks=Object.keys(CHARS);const items=ks.map(k=>{c
     return{n:C.n,d:`【${C.t}】${C.who}\n能力「${ABIL[k][0]}」${ABIL[k][1]}`,col:C.col,node:w}});
   const i=await choiceScreen('札使いをえらぶ','五つの次元から、同じ日に召喚された札使いたち。\nだれの札で、迷宮に挑む？',items,{skip:false});setChar(ks[i])}
 function setChar(k){HERO.el&&(HERO.el.style.display='none');SYSK=k;LS.set('k52_char',k);ever('chars',k);Object.keys(cardCache).forEach(x=>delete cardCache[x]);setHelp()}
-function setHelp(){T($('help'),CHARS[SYSK].help+'\n固有能力「'+ABIL[SYSK][0]+'」'+ABIL[SYSK][1]+'\n役を続けるとCOMBO。敵を倒すとカード強化。属性で状態異常。アイコンにマウスを乗せると説明が出ます',{size:12,scale:1,color:'#998',maxW:Math.min(900,innerWidth-30),fit:1})}
+function setHelp(){T($('help'),CHARS[SYSK].help+'\n'+(HXLINE[SYSK]||HXLINE.other)+'\n固有能力「'+ABIL[SYSK][0]+'」'+ABIL[SYSK][1]+'\n役を続けるとCOMBO。敵を倒すとカード強化。属性で状態異常。アイコンにマウスを乗せると説明が出ます',{size:12,scale:1,color:'#998',maxW:Math.min(900,innerWidth-30),fit:1})}
 
 const FAMACT={mecha:['guard','multi'],dragon:['big','stat'],beast:['multi','big'],chimera:['stat','multi'],slime:['heal','stat'],golem:['guard','big'],undead:['stat','curse'],demon:['buff','big'],insect:['stat','multi'],spirit:['stat','heal'],sin:['curse','big'],god:['heal','big']};
 const FLOORS=[
@@ -1596,17 +1614,17 @@ async function walk(guard,boss){S.enemy=null;if(S.foes){setupFoes([{}]);S.foes=n
   if(guard)BGM.play(boss?'final':'boss');ui.innerHTML=''}
 function startBattle(e){const list=Array.isArray(e)?e:[e];e=list[0];setupFoes(list);HERO.show();list.forEach(f=>{const sp=foeEl(f,'f-spr');const t=(FAMNAME[f.fam]||'')+(ELEM[f.el]?'・'+ELEM[f.el].n+'属性':'');tip(sp,f.name+(t?'　〈'+t+'〉':''),monInfo(f));markSeen(f.id)});bgKey=(BGPIC['bg_'+e.fam]||(document.body.classList.contains('dotmode')&&DOTIMG.b['bg_'+e.fam]))?'bg_'+e.fam:'bg_walk';drawBg();
   S.deck=shuffle(S.cards.slice());S.discard=[];if(SYSK==='tarot'){const i=S.deck.findIndex(c=>c.s===4);if(i>=0)S.deck.push(...S.deck.splice(i,1))}if(SYSK==='mahjong'){const d=SYS().deck();S.dora=d[Math.random()*d.length|0]}S.lastC=null;S.hand=[];S.sel=[];S.st=emptySt();
-  S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.jk=(S.eq&&S.eq.jk)||0;S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;
+  S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.keep=0;S.ovf=0;S.jk=((S.eq&&S.eq.jk)||0)+(SYSK==='trump'&&has('rjoker')?1:0);S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;
   list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450);window.GFX&&GFX.prewarm()}
 function handSize(){return 8+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
 function maxPlay(){return sin('sloth')?3:5}
-function draw(n){let k=0;while(S.hand.length<n){if(!S.deck.length){if(!S.discard.length)break;S.deck=shuffle(S.discard);S.discard=[]}let c=S.deck.pop();if(S.jk>0&&Math.random()<JOKER_P*(dl(9)?.5:1)){S.deck.push(c);S.jk--;c={joker:true,r:15,s:4,uid:Math.random()};S.newJoker=1}c._ts=performance.now()+k++*150;S.hand.push(c)}}
-async function turnStart(){const p=S.st;S.turnNo=(S.turnNo||0)+1;S.block=(has('iron')?5:0)+(sin('sloth')?10:0);{const q=S.eq||{};S.block+=(q.def||0)+(q.pdef||0);if(q.pheal&&S.hp<S.maxhp)heal(q.pheal)}
+function draw(n){let k=0;while(S.hand.length<n){if(!S.deck.length){if(!S.discard.length)break;S.deck=shuffle(S.discard);S.discard=[]}let c=S.deck.pop();if(S.jk>0&&Math.random()<JOKER_P*(dl(9)?.5:1)*(has('rjoker')?4:1)){S.deck.push(c);S.jk--;c={joker:true,r:15,s:4,uid:Math.random()};S.newJoker=1}c._ts=performance.now()+k++*150;S.hand.push(c)}}
+async function turnStart(){const p=S.st;S.turnNo=(S.turnNo||0)+1;const kb=has('dshield')?Math.min(50,(S.keep||0)+(S.block||0)):0;S.keep=0;S.block=(has('iron')?5:0)+(sin('sloth')?10:0)+kb;if(kb>0)setTimeout(()=>floatAt($('block'),'ダイヤの盾 防御+'+kb,'#8cf',2,-30),400);{const q=S.eq||{};S.block+=(q.def||0)+(q.pdef||0);if(q.pheal&&S.hp<S.maxhp)heal(q.pheal)}
   if(p.bless>0){heal(p.bless*2);p.bless--}
   if(sin('gluttony')){S.hp-=2;floatAt($('phpText'),'-2','#f44')}
   let n=handSize()+(S.handBonus||0);S.handBonus=0;if(S.shrink){n-=S.shrink;say(`手札が${S.shrink}枚へった…`,'#c8f');S.shrink=0}if(p.freeze>=3){p.freeze-=3;n-=2;say('凍えて手がかじかむ… 手札-2');SFX.elem('freeze');window.GFX&&GFX.status(false,'freeze')}
   draw(n);sealCards();render();if(S.newJoker){S.newJoker=0;setTimeout(()=>{SFX.combo(9);say('★ ジョーカーを引いた！！ ★','#f6f');for(let i=0;i<7;i++)setTimeout(()=>{flash(`hsla(${i*50},100%,60%,.4)`);shake(6)},i*120);document.querySelectorAll('#hand .jk').forEach(e=>burst(e,[0,1,2,3],40))},500)}if(S.hp<=0)return lose()}
-function heal(v){if(sin('wrath'))v=Math.floor(v/2);if(v<=0)return;S.hp=Math.min(S.maxhp,S.hp+v);floatAt($('phpText'),'+'+v,'#6f8');SFX.heal();window.GFX&&GFX.player('heal')}
+function heal(v){if(sin('wrath'))v=Math.floor(v/2);if(v<=0)return;if(has('grail')){const ov=S.hp+v-S.maxhp;if(ov>0){S.ovf=Math.min(50,(S.ovf||0)+ov);floatAt($('phpText'),'聖杯にたまった +'+ov,'#f8a',2,-50)}}S.hp=Math.min(S.maxhp,S.hp+v);floatAt($('phpText'),'+'+v,'#6f8');SFX.heal();window.GFX&&GFX.player('heal')}
 
 function cardChip(c){let v=SYS().chip(c);if(has('crown')&&SYS().high(c))v+=8;if(has('ace')&&SYS().first(c))v+=15;if(c.s===0)v+=6;if(c.en==='gold')v+=30;if(c.en==='legend')v+=50;if(c.en==='shadow')v+=15;return v}
 const JOKER_P=0.005,LEGEND_P=0.03;
@@ -1620,7 +1638,8 @@ function evalRaw(cards){if(!cards.length)return null;
   const groups=Object.entries(cnt).map(([r,n])=>({r:+r,n})).sort((a,b)=>b.n-a.n||b.r-a.r);
   const five=cards.length===5,flush=five&&cards.every(c=>c.s===cards[0].s);const rs=[...new Set(cards.map(c=>c.r))].sort((a,b)=>a-b);
   const straight=five&&rs.length===5&&(rs[4]-rs[0]===4||rs.join()==='2,3,4,5,14');let key,scoring;
-  if(straight&&flush){key=rs[0]===10?'royal':'sf';scoring=cards}else if(groups[0].n===4){key='four';scoring=cards.filter(c=>c.r===groups[0].r)}
+  if(groups[0].n>=5){key='five';scoring=cards}
+  else if(straight&&flush){key=rs[0]===10?'royal':'sf';scoring=cards}else if(groups[0].n===4){key='four';scoring=cards.filter(c=>c.r===groups[0].r)}
   else if(groups[0].n===3&&groups[1]&&groups[1].n>=2){key='full';scoring=cards}else if(flush){key='flush';scoring=cards}else if(straight){key='straight';scoring=cards}
   else if(groups[0].n===3){key='three';scoring=cards.filter(c=>c.r===groups[0].r)}
   else if(groups[0].n===2&&groups[1]&&groups[1].n===2){key='two';scoring=cards.filter(c=>c.r===groups[0].r||c.r===groups[1].r)}
@@ -1633,6 +1652,9 @@ function evalRaw(cards){if(!cards.length)return null;
 function finalDamage(ev,combo){const e=S.enemy;let d=ev.chips*ev.mult*comboMult(combo);const notes=[];
   if(sin('pride')&&ev.lv<=1)return{d:0,notes:['傲慢：その役では攻撃できない']};
   if(e&&ev.atts.includes(e.weak)){d*=1.5;notes.push('弱点！×1.5')}
+  if(ev.hx==='five'){d*=2;notes.push('ファイブカード ×2')}
+  if(has('trident')&&ev.hx==='three'){const br=!!(e&&e.shield);d*=br?2:1.5;notes.push(br?'三叉の槍 防御破壊 ×2':'三叉の槍 +50%')}
+  if(has('sword')&&ev.scoring.filter(c=>(c.joker&&ev.sub?ev.sub.get(c):c)?.s===0).length>=3){d*=1.5;notes.push('会心！×1.5')}
   if(S.st.shock>0){d*=.7;notes.push('麻痺 -30%')}
   if(e&&e.st.curse>0){d*=1.3;notes.push('呪い +30%')}
   const q=S.eq||{};if(q.atk&&d>0){d*=1+q.atk/100;notes.push('装備 +'+q.atk+'%')}if(q.pdmg&&d>0){d+=q.pdmg;notes.push('加護の追撃 +'+q.pdmg)}
@@ -1690,7 +1712,7 @@ function renderRest(){const e=S.enemy;
   $('playBtn').disabled=S.busy||!S.sel.length;const dOver=S.sel.length>discMax();$('discardBtn').disabled=S.busy||!S.sel.length||!S.discards||dOver;lbl($('discardBtn'),dOver?`捨てるのは${discMax()}枚まで`:`捨てて引き直す (${S.discards})`);
   abilityRow();
   const ev=evaluate(S.sel),pv=$('preview');pv.innerHTML='';
-  if(ev){const nc=ev.lv>=1?S.combo+1:0;const fd=finalDamage(ev,nc);pv.appendChild(pxText(ev.name,{size:12,scale:2,color:'#fd8'}));pv.appendChild(pxText('予想',{size:12,scale:2,color:'#ccb'}));pv.appendChild(numCanvas(fd.d,{scale:3,colors:GOLD}));
+  if(ev){const nc=nextCombo(ev);const fd=finalDamage(ev,nc);pv.appendChild(pxText(ev.name,{size:12,scale:2,color:'#fd8'}));if(hxText(ev.hx)){const hx=pxText('効果：'+hxText(ev.hx),{size:12,scale:2,color:'#8ef'});hx.title='役の効果';pv.appendChild(hx)}pv.appendChild(pxText('予想',{size:12,scale:2,color:'#ccb'}));pv.appendChild(numCanvas(fd.d,{scale:3,colors:GOLD}));
     if(ev.heal){pv.appendChild(icon('heart',1.5));pv.appendChild(numCanvas('+'+ev.heal,{scale:2}))}if(ev.block){pv.appendChild(icon('shield',1.5));pv.appendChild(numCanvas('+'+ev.block,{scale:2}))}
     ev.atts.forEach(a=>pv.appendChild(icon(ELTOICON[a],1.5)));fd.notes.forEach(n=>pv.appendChild(pxText(n,{size:12,scale:2,color:'#f9a'})))}
   else pv.appendChild(pxText(`カードを1〜${maxPlay()}枚えらんでください`,{size:12,scale:2,color:'#ccb'}))}
@@ -1703,15 +1725,16 @@ function toggle(c){if(S.busy)return;if(c.sealed===S.turnNo){say('このカード
 function applyStatus(target,s,k,fromPlayer){if(k<=0)return;if(fromPlayer&&has('prism'))k++;if(!fromPlayer&&has('amulet'))k=Math.max(0,k-1);if(sin('envy'))k*=2;if(!k)return;target.st[s]+=k;SFX.elem(s)}
 async function play(){if(S.busy||!S.sel.length)return;S.busy=true;const e=S.enemy;
   const played=[...S.sel].sort((a,b)=>a.r-b.r);const ev=evaluate(played);S.tenho=0;S.hand=S.hand.filter(c=>!played.includes(c));S.sel=[];render();clearCenter();
-  const nc=ev.lv>=1?S.combo+1:0;
+  const nc=nextCombo(ev);if(ev.xc)S.ovf=0;
   const row=$('playRow');const els=played.map(c=>{const el=cardEl(c);el.style.cursor='default';el.classList.add('fly');el.style.animationDelay=(row.children.length*60)+'ms';row.appendChild(el);return el});played.forEach((c,i)=>{if(!ev.scoring.includes(c))els[i].classList.add('dim')});
   await wait(220);
   const hn=$('handName');T(hn,ev.name,{size:16,scale:ev.lv>=6?4:3,color:'#ffffff',color2:ev.lv>=6?'#ffd040':'#ff80ff',shadow:'#3a0a4a'});hn.style.animation='none';void hn.offsetWidth;hn.style.animation='pop .4s ease-in-out';
   SFX.hand(ev.lv,nc);speak('atk',true);HERO.pose(ev.lv>=4?'slash':'cast');if(ev.lv>=4)flash(ev.lv>=7?'rgba(255,220,0,.5)':'rgba(255,0,200,.35)');
-  const calc=$('calc');let chips=ev.base,mult=ev.baseMult;
+  const calc=$('calc');let chips=ev.base+(ev.xc||0),mult=ev.baseMult;
+  if(hxText(ev.hx))floatAt(hn,hxText(ev.hx),'#8ef',2,46);if(ev.xc)floatAt(calc,'聖杯 チップ+'+ev.xc,'#f8a',2,-30);
   const upd=()=>{calc.innerHTML='';calc.appendChild(numCanvas(chips,{scale:3,colors:BLUE}));calc.appendChild(numCanvas('X',{scale:3}));calc.appendChild(numCanvas(+mult.toFixed(2),{scale:3,colors:REDN}))};upd();
   await wait(300);let k=0;
-  for(let i=0;i<played.length;i++){let c=played[i];if(!ev.scoring.includes(c))continue;els[i].classList.add('score');if(c.joker){const u=ev.sub.get(c);mult*=3;upd();SFX.combo(9);flash('rgba(255,0,255,.45)');shake(10);burst(els[i],[0,1,2,3],40);floatNum(els[i],'JOKER X3',GOLD,3);await wait(420);c=u}const fx=cardFx(c,ev.scoring);const v=fx.chip;chips+=v;let ex='';if(fx.madd){mult+=fx.madd;ex+=' X+'+(+fx.madd.toFixed(1))}if(fx.xm!==1){mult*=fx.xm;ex+=' X'+(+fx.xm.toFixed(2));if(fx.xm>=3)flash('rgba(255,255,255,.4)')}
+  for(let i=0;i<played.length;i++){let c=played[i];if(!ev.scoring.includes(c))continue;els[i].classList.add('score');if(c.joker){const u=ev.sub.get(c);mult*=3;upd();SFX.combo(9);flash('rgba(255,0,255,.45)');shake(10);burst(els[i],[0,1,2,3],40);floatNum(els[i],'JOKER X3',GOLD,3);await wait(420);c=u}const fx=cardFx(c,ev.scoring,ev.sd);const v=fx.chip;chips+=v;let ex='';if(fx.madd){mult+=fx.madd;ex+=' X+'+(+fx.madd.toFixed(1))}if(fx.xm!==1){mult*=fx.xm;ex+=' X'+(+fx.xm.toFixed(2));if(fx.xm>=3)flash('rgba(255,255,255,.4)')}
     upd();SFX.count(k++,nc);floatNum(els[i],'+'+v+ex,ex?REDN:BLUE,2);if(c.at)floatIcon(els[i],ELTOICON[c.at]);
     await wait(Math.max(100,240-ev.lv*18-nc*10))}
   if(sin('pride')&&ev.lv>1){mult*=2;upd()}
@@ -1731,6 +1754,8 @@ async function play(){if(S.busy||!S.sel.length)return;S.busy=true;const e=S.enem
     shake(Math.min(22,3+dmg/40));{const bn=Math.min(46,8+ev.lv*4+S.combo*3);burst(sp,ev.scoring.map(c=>c.s%4),window.GFX&&GFX.on()?Math.ceil(bn*.6):bn)}
     if(sin('lust')&&ev.scoring.some(c=>c.s===1))heal(Math.min(15,Math.floor(dmg*.1)))}
   else{floatAt(sp,fd.notes[0]||'ミス','#aaa',2);SFX.deselect()}
+  if(ev.all&&dmg>0)await allHit(ev,e);
+  if(has('clover')&&dmg>0){const n=ev.scoring.filter(c=>c.s===3).length;let k=0;for(let i=0;i<n;i++)if(Math.random()<.2)k=1;if(k){applyStatus(e,'curse',2,true);/* 敵の番に1へるので2：次の攻撃まで残る */floatAt(sp,'クローバーの呪い！','#c8f',2,50)}}
   for(const at of ev.atts){const s=ELEM[at].st;if(s==='bless')applyStatus(S,'bless',2,true);else if(at===e.el)floatAt(sp,ELEM[at].n+'は効かない','#aaa',2,20);else applyStatus(e,s,{burn:2,poison:3,freeze:1,shock:1,bleed:2,curse:1}[s],true)}
   if(ev.heal)heal(ev.heal);if(ev.block){S.block+=ev.block;floatAt($('block'),'防御+'+ev.block,'#8cf');window.GFX&&GFX.player('guard')}postFx(ev,dmg);await abilityAfter(ev,played);
   els.forEach((el,i)=>{el.classList.remove('score','dim');el.style.animationDelay=(i*50)+'ms';el.classList.add('toss')});S.discard.push(...played.filter(c=>!c.joker&&!c._broke));say(`${ev.name}！ ${dmg} ダメージ`,'#fd8');render();
@@ -1744,6 +1769,14 @@ async function play(){if(S.busy||!S.sel.length)return;S.busy=true;const e=S.enem
   if(await reap())return win();if(S.hp<=0)return lose();
   await tick(S,false);if(S.hp<=0)return lose();
   await turnStart();if(S.hp<=0)return;S.busy=false;clearCenter();render()}
+/* COMBO の伸び：役なら+1、3〜4枚の連番の役（効果 short）は+2 */
+function nextCombo(ev){return ev&&ev.lv>=1?S.combo+(ev.hx==='short'?2:1):0}
+/* 全体攻撃（ストレート・ファイブカード・ストレートフラッシュ以上）：狙っている敵のほかの敵にも、それぞれの弱点・呪いを入れたダメージ */
+async function allHit(ev,tgt){const others=living().filter(f=>f!==tgt&&f.curhp>0);if(!others.length)return;
+  floatAt($('enemySprite'),'全体攻撃！','#ffe040',3,-60);await wait(160);
+  for(const f of others){S.enemy=f;focusFoe(f);const d2=finalDamage(ev,S.combo).d;let r2=d2;if(f.shield){const ab=Math.min(f.shield,r2);f.shield-=ab;r2-=ab}f.curhp-=r2;
+    const s2=$('enemySprite');floatNum(s2,d2+'!',WHITE,3);burst(s2,ev.scoring.map(c=>c.s%4),12);window.GFX&&GFX.attack(ev,d2);await wait(120)}
+  S.enemy=tgt;focusFoe(tgt);markTarget()}
 function postFx(ev,dmg){const P=ev.post||{},e=S.enemy,sp=$('enemySprite'),pt=$('phpText');
   if(P.coin){S.gold+=P.coin;floatAt(pt,'コイン+'+P.coin,'#ffe040',2,-40)}
   if(P.vamp&&dmg>0)heal(Math.min(15,Math.ceil(dmg*.06)));
@@ -1833,7 +1866,7 @@ async function tick(t,isEnemy){const st=t.st;const el=isEnemy?$('enemySprite'):$
   if(dmg){if(isEnemy)t.curhp-=dmg;else S.hp-=dmg;render();await wait(450)}
   ['shock','bleed','curse'].forEach(k=>{if(st[k]>0)st[k]--});if(isEnemy&&st.bless>0){t.curhp=Math.min(t.hp,t.curhp+st.bless*2);st.bless--}}
 async function enemyAct(){const e=S.enemy;if(e.skip){e.skip=0;e.turn++;say(`${e.name}の行動はスキップされた！`,'#4cf');floatAt($('enemySprite'),'SKIP','#4cf',4);await wait(500);return}const a=e.pattern[e.turn%e.pattern.length];e.turn++;const sp=$('enemySprite');
-  if(e.st.freeze>=3){e.st.freeze-=3;say(`${e.name} は凍りついて動けない！`,'#8ef');SFX.elem('freeze');window.GFX&&GFX.status(true,'freeze');floatAt(sp,'凍結！','#8ef',3);S.block=0;return}
+  if(e.st.freeze>=3){e.st.freeze-=3;say(`${e.name} は凍りついて動けない！`,'#8ef');SFX.elem('freeze');window.GFX&&GFX.status(true,'freeze');floatAt(sp,'凍結！','#8ef',3);keepBlock();return}
   e.shield=0;e.tc=(e.tc||0)+1;if(e.tc>(dl(6)?4:6)){const g=1+Math.floor(S.floor/3);e.str+=g;floatAt(sp,'怒り！攻撃+'+g,'#f44',2,-20)}
   const hitP=async(v,pc)=>{v+=e.str;if(e.st.shock>0)v*=.7;if(S.st.curse>0)v*=1.3;v=Math.round(v);
     await attackAnim(e,v>=25);SFX.enemy(v>=25);
@@ -1853,7 +1886,9 @@ async function enemyAct(){const e=S.enemy;if(e.skip){e.skip=0;e.turn++;say(`${e.
   else if(a.t==='seal'){sayA('');await hitP(a.v);S.sealN=(S.sealN||0)+a.k;floatAt($('phpText'),`次は手札${a.k}枚 封印`,'#c8f',2,-30)}
   else if(a.t==='shrink'){sayA('');await hitP(a.v);S.shrink=(S.shrink||0)+a.k;floatAt($('phpText'),`次の手札 -${a.k}`,'#c8f',2,-30)}
   else if(a.t==='jam'){sayA('');await hitP(a.v);if(S.discards>0){S.discards=Math.max(0,S.discards-a.k);floatAt($('phpText'),'引き直し -'+a.k,'#c8f',2,-30)}}
-  S.block=0}
+  keepBlock()}
+/* 敵の行動のあと防御は0にもどる。ダイヤの盾があれば、余った分を次のターンへ（最大50） */
+function keepBlock(){if(has('dshield')&&S.block>0)S.keep=Math.min(50,(S.keep||0)+S.block);S.block=0}
 async function phase2(){const e=S.enemy;e.phase=2;SFX.phase();BGM.play('final2');
   for(let i=0;i<8;i++){flash(i%2?'rgba(255,0,255,.5)':'rgba(255,255,255,.5)');shake(16);drawSprite($('enemySprite'),i%2?BOSSES.king:BOSSES.joker);await wait(180)}
   await story('道化師の仮面が割れた','「あはは……あははは！\n　じゃあ、本当の手札を見せてあげる！」\n\n仮面の下から現れたのは、黒い王冠の王。\n五つの次元を呼び寄せた、迷宮の主。\n\n――五十三番目の王が、目をひらいた。',['⚔ 最後の勝負'],BOSSES.king);hideOverlay();
@@ -1904,7 +1939,7 @@ async function shopScreen(){const f=S.floor;const pr=v=>Math.round(v*(1+f*.12)*(
   const sOff=makeOffers(3);if(sOff.some(o=>o.rare))setTimeout(rareFx,350);const items=[...sOff.map(o=>({kind:'card',o,price:pr(40)})),
     {kind:'heal',price:pr(25),n:'回復薬',d:'体力を20回復',node:imgIcon('it_14','heal'),col:'#6f8'},
     {kind:'max',price:pr(50),n:'命の木の実',d:'最大体力+6',node:imgIcon('it_15','heart'),col:'#f88'}];
-  const rl=shuffle(RELICS.filter(r=>!S.relics.includes(r.id)))[0];if(rl)items.push({kind:'relic',r:rl,price:pr(95),n:rl.n,d:relD(rl),node:relIcon(rl),col:'#fd8'});
+  const rl=shuffle(relPool())[0];if(rl)items.push({kind:'relic',r:rl,price:pr(95),n:rl.n,d:relD(rl),node:relIcon(rl),col:'#fd8'});
   SFX.upgrade();
   while(true){const live=items.filter(x=>!x.sold);
     const vis=live.map(x=>{const b=x.kind==='card'?offerInfo(x.o):{n:x.n,d:x.d,node:x.node,col:x.col};const ok=S.gold>=x.price;return{...b,d:`${b.d}\n【${x.price}コイン】${ok?'':'足りない'}`,col:ok?b.col:'#777'}});
@@ -1915,7 +1950,9 @@ async function shopScreen(){const f=S.floor;const pr=v=>Math.round(v*(1+f*.12)*(
     SFX.upgrade();await wait(200)}}
 function imgIcon(k,fb){if(!BGPIC[k])return icon(fb,4);const im=document.createElement('img');im.src=BGPIC[k].src;im.style.cssText='width:64px;height:64px;border-radius:10px';return im}
 function relIcon(r){return imgIcon(r.img||'it_'+RELICS.indexOf(r),'star')}
-async function relicScreen(){const pool=shuffle(RELICS.filter(r=>!S.relics.includes(r.id))).slice(0,3);if(!pool.length)return;
+/* まだ持っていないアイテム（only のアイテムはそのキャラのときだけ） */
+function relPool(){return RELICS.filter(r=>!S.relics.includes(r.id)&&(!r.only||r.only===SYSK))}
+async function relicScreen(){const pool=shuffle(relPool()).slice(0,3);if(!pool.length)return;
   const i=await choiceScreen('宝箱がひらいた！','1つえらぼう。',pool.map((r,i)=>({n:r.n,d:relD(r),node:relIcon(r)})),{skip:'いらない'});
   if(i>=0){const r=pool[i];S.relics.push(r.id);ever('item',r.id);if(r.id==='spring'){S.maxhp+=15;S.hp=S.maxhp}SFX.upgrade()}}
 async function sinScreen(){const pool=shuffle(SINS.filter(s=>!S.sins.includes(s.id))).slice(0,3);if(!pool.length)return;SFX.sin();
