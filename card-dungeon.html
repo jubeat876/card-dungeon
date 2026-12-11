@@ -287,7 +287,14 @@ function rgb2hsl([r,g,b]){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.
 function hsl2rgb(h,s,l){h=((h%360)+360)%360;s=Math.max(0,Math.min(1,s));l=Math.max(0,Math.min(1,l));const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;const[r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return[(r+m)*255,(g+m)*255,(b+m)*255]}
 const towards=(h,tg,a)=>{const d=((tg-h+540)%360)-180;return h+Math.sign(d)*Math.min(Math.abs(d),a)};
 function ramp(base,n=6){const[h,s,l]=rgb2hsl(hex(base));return Array.from({length:n},(_,i)=>{const t=i/(n-1);const hh=t<.5?towards(h,250,(.5-t)*50):towards(h,55,(t-.5)*36);return hsl2rgb(hh,s*(1.12-(t-.5)*.4),Math.min(.95,Math.max(.05,l+(t-.55)*.6)))})}
-const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+/* セーブはサーバーごと（2026-12-12）：JP1＝今までのキーのまま。JP2から先は "s2:k52_…" のように前に付けて分ける。
+   サーバー番号は k52srv（前に付けない）。表示の設定（k52_art・k52_art_owned・k52_fx）は全サーバー共通。 */
+const LS={srv:(()=>{try{const n=Math.floor(+localStorage.getItem('k52srv'));return n>=1?n:1}catch(e){return 1}})(),GL:/^k52_(art|art_owned|fx)$/,
+  pre(n){return n>1?'s'+n+':':''},
+  key(k,n){return typeof k==='string'&&k.indexOf('k52_')===0&&!this.GL.test(k)?this.pre(n||this.srv)+k:k},
+  get(k){try{return localStorage.getItem(this.key(k))}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(this.key(k),v)}catch(e){}},
+  has(n){try{const p=this.pre(n);for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(p?k.indexOf(p+'k52_')===0:k.indexOf('k52_')===0&&!this.GL.test(k))return true}}catch(e){}return false}};
 const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 
 /* ===================== ドット文字 ===================== */
@@ -1621,7 +1628,7 @@ async function walk(guard,boss){S.enemy=null;if(S.foes){setupFoes([{}]);S.foes=n
   if(guard)BGM.play(boss?'final':'boss');ui.innerHTML=''}
 function startBattle(e){const list=Array.isArray(e)?e:[e];e=list[0];setupFoes(list);HERO.show();list.forEach(f=>{const sp=foeEl(f,'f-spr');const t=(FAMNAME[f.fam]||'')+(ELEM[f.el]?'・'+ELEM[f.el].n+'属性':'');tip(sp,f.name+(t?'　〈'+t+'〉':''),monInfo(f));markSeen(f.id)});bgKey=(BGPIC['bg_'+e.fam]||(document.body.classList.contains('dotmode')&&DOTIMG.b['bg_'+e.fam]))?'bg_'+e.fam:'bg_walk';drawBg();
   S.deck=shuffle(S.cards.slice());S.discard=[];if(SYSK==='tarot'){const i=S.deck.findIndex(c=>c.s===4);if(i>=0)S.deck.push(...S.deck.splice(i,1))}if(SYSK==='mahjong'){const d=SYS().deck();S.dora=d[Math.random()*d.length|0]}S.lastC=null;S.hand=[];S.sel=[];S.st=emptySt();
-  S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.keep=0;S.ovf=0;S.jk=((S.eq&&S.eq.jk)||0)+(SYSK==='trump'&&has('rjoker')?1:0);S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;
+  S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.keep=0;S.ovf=0;S.jk=SYSK==='trump'?((S.eq&&S.eq.jk)||0)+(has('rjoker')?1:0):0;/* ジョーカーはトランプだけ（ほかの札だと点数が計算できずNaNになっていた） */S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;
   list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450);window.GFX&&GFX.prewarm()}
 function handSize(){return 8+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
 function maxPlay(){return sin('sloth')?3:5}
@@ -2012,7 +2019,8 @@ function openDex(){openModal(p=>{p.appendChild(pxText(`モンスター図鑑　$
 const DOTIMG={m:{},b:{}};
 (function(){for(const t of['m','b'])for(const k in DOTPX[t]){const im=new Image();im.decoding='async';im.src=DOTPX[t][k];DOTIMG[t][k]=im}})();
 function dotOK(im){return!!(im&&im.complete&&im.naturalWidth>0)}
-function dotSheet(e){return DOTIMG.m[String(e&&e.name||'').replace(/[ ★♛（(].*$/,'')]||null}
+function dotSheet(e){if(e&&e.dotName)return DOTIMG.m[e.dotName(e)]||DOTIMG.none||(DOTIMG.none=new Image());/* 専用ダンジョンの敵（meta/chdg.js）：自分のドット→代わりの敵のドット。無ければ空の絵（コードの絵は出さない） */
+  return DOTIMG.m[String(e&&e.name||'').replace(/[ ★♛（(].*$/,'')]||null}
 function dotLive(e){return!!e&&!AIPIC[AIKEY(e)]&&dotOK(dotSheet(e))}
 function dotDraw(cv,im,f,sil){const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);if(!dotOK(im))return;x.imageSmoothingEnabled=false;
   x.drawImage(im,(f%4)*128,(f>>2)*128,128,128,0,0,cv.width,cv.height);
@@ -2036,7 +2044,7 @@ const DOTMENU={cv:null,t:0,on(v){if(v&&!this.cv){const cv=document.createElement
   if(!v&&this.cv){clearInterval(this.t);this.cv.remove();this.cv=null}}};
 
 const AIPIC={};
-const AIKEY=e=>typeof e.id==='number'?e.id+1:e.id==='joker'?125:e.id==='king'?126:101+GROSTER.findIndex(g=>g.id===e.id);
+const AIKEY=e=>e.aiKey?e.aiKey(e)/* 専用ダンジョンの敵（meta/chdg.js）：自分の番号 127〜151（絵がなければ代わりの敵の番号） */:typeof e.id==='number'?e.id+1:e.id==='joker'?125:e.id==='king'?126:101+GROSTER.findIndex(g=>g.id===e.id);
 const AINUM=n=>String(n).padStart(3,'0');
 function imgP(im){return new Promise(r=>{const ok=()=>im.complete&&im.naturalWidth>0;if(ok())return r(true);im.onload=()=>r(true);im.onerror=()=>r(false);setTimeout(()=>r(ok()),3000)})}
 function aiReady(){return Promise.all(Object.entries(AIIMG).map(([k,u])=>{const im=new Image();im.src=u;AIPIC[k]=im;return imgP(im).then(v=>{if(!v)delete AIPIC[k]})}))}
@@ -2663,6 +2671,9 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 <script src="meta/map.js"></script>
 <script src="meta/ux.js"></script>
 <script src="meta/shop.js"></script>
+<script src="meta/rank.js"></script>
+<!-- 2026-12-12：キャラ専用ダンジョン（キャラごとのボス5体・初回報酬・ミッション・称号） -->
+<script src="meta/chdg.js"></script>
 <script>/*FIT_GAME 2026-12-09: whole dungeon screen fits one screen, no scrolling*/
 (function(){const g=document.getElementById('game');if(!g)return;let z=1,busy=false;
 const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,w=Math.max(g.scrollWidth,r.width/z);
