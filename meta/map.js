@@ -2,7 +2,7 @@
    ・ダンジョンLvごとに、どの階にどの敵（ふつうの敵・階層の主）がいて、どこに商人が出るかは毎回同じ
      （Lvの番号から作る乱数 rng(L*9973+517)。カードの引きや宝箱の中身は今までどおり毎回ちがう）
    ・地図：ホームの「地図」と、冒険中の上の「地図」ボタン
-   ・ダンジョンLvは終わりなし。クリアすると次のLvが解放され、ホームの章も次のLvに進む（Lv11〜は「深淵の迷宮」）
+   ・ダンジョンLvは75まで。クリアすると次のLvが解放され、ホームの章も次のLvに進む（Lv11〜75は5段ずつ13の迷宮）
    ・はじめてLvを突破すると24時間の「突破記念セール」、10階層すすむごとに SSR確定券（meta/gacha.js）
    meta/gacha.js のあとに読み込む。 */
 (function(){
@@ -27,10 +27,14 @@ window.DPLAN=DPLAN;
 /* 地図に出すHP（makeEnemy と同じ計算。大罪「強欲」の+25%はふくまない） */
 const hpOf=(L,f,guard,boss,hv,n)=>{let hp=Math.round(72*Math.pow(1.45,f)*(boss?3.4:guard?2.2:1)*(boss?1:hv||1));hp=Math.round(hp*lvHP(L)*(L>=8&&guard&&!boss?1.2:1)*(L>=10&&boss?1.3:1));if(n>1)hp=Math.max(1,Math.round(hp*(n===2?.6:.45)));return hp};
 
-/* =================================================================== 終わりのないダンジョンLv */
-HUB.dmax=function(){return Math.max(1,Math.min(999,Math.floor(+LS.get('k52_dlv')||1)))};
-HUB.CH=new Proxy(HUB.CH,{get(t,p){if(typeof p==='string'&&/^\d+$/.test(p)&&+p>=t.length)return '深淵の迷宮 '+(+p-t.length+1);return t[p]}});
-HUB.rec=function(L){return Math.round(450*(1+.35*(L-1))*(L>10?Math.pow(1.1,L-10):1)/10)*10};
+/* =================================================================== ダンジョンLv 1〜75 */
+const DLVMAX=75;
+/* Lv11〜75：13の迷宮 × 5段（壱〜伍） */
+const DEEP=['深淵','紅蓮','氷獄','雷鳴','幻影','黄昏','奈落','冥府','虚空','天穹','月蝕','星喰い','終焉'],KAN=['壱','弐','参','肆','伍'];
+HUB.DLVMAX=DLVMAX;
+HUB.dmax=function(){return Math.max(1,Math.min(DLVMAX,Math.floor(+LS.get('k52_dlv')||1)))};
+HUB.CH=new Proxy(HUB.CH,{get(t,p){if(typeof p==='string'&&/^\d+$/.test(p)&&+p>=t.length){const i=+p-t.length;return DEEP[Math.min(DEEP.length-1,Math.floor(i/5))]+'の迷宮 '+KAN[i%5]}return t[p]}});
+HUB.rec=function(L){return Math.round(450*(1+.35*(Math.min(L,10)-1))*(L>10?Math.pow(1.06,L-10):1)/10)*10};
 {const _e=window.ending;if(typeof _e==='function')window.ending=function(){const b=DMAX;const r=_e.apply(this,arguments);
   try{if(DMAX>b){LS.set('k52_hublv',String(DMAX));if(window.GACHA)GACHA.startSale(DMAX-1)}}catch(e){}return r}}
 /* 10階層ごとの SSR確定券（hub.js の reach が最高記録を書いたあとに数える） */

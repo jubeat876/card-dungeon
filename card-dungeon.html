@@ -1569,15 +1569,16 @@ const has=id=>S.relics.includes(id),sin=id=>S.sins.includes(id);
 let seen=new Set(JSON.parse(LS.get('k52_seen')||'[]'));
 function markSeen(id){seen.add(id);LS.set('k52_seen',JSON.stringify([...seen]))}
 
-let DLV=1,DMAX=Math.max(1,Math.min(999,+(LS.get('k52_dlv')||1)));/* ダンジョンLvは終わりなし：クリアするたびに1つ上が解放 */
+let DLV=1,DMAX=Math.max(1,Math.min(75,+(LS.get('k52_dlv')||1)));/* ダンジョンLvは75まで：クリアするたびに1つ上が解放 */
 const DLVTXT=['入門：敵の攻撃・体力が弱め。戦闘後に体力6回復。捨て直し2回','敵が少し強くなる','普通の戦闘後の回復がなくなる','捨て直しが1回になる','ショップの値段+30%','敵が5ターン目から怒りだす','最大体力-5で始まる','階層の主の体力+20%','ジョーカーが出にくくなる（半分）','ラスボスが真の力を出す（体力+30%・攻撃+15%）'];
 const dl=n=>DLV>=n;
-/* Lv11からは、Lv10の条件のまま 敵のHPが1Lvごとに×1.12、攻撃が×1.07 */
-const lvHP=L=>(.8+.06*(L-1))*2*(L>10?Math.pow(1.12,L-10):1),lvATK=L=>(.7+.07*(L-1))*2*(L>10?Math.pow(1.07,L-10):1);
+/* Lv11〜75は、Lv10の条件のまま 敵のHPが1Lvごとに×1.06、攻撃が×1.035（Lv75でLv10のHP約44倍・攻撃約9倍） */
+const lvHP=L=>(.8+.06*(Math.min(L,10)-1))*2*(L>10?Math.pow(1.06,L-10):1),lvATK=L=>(.7+.07*(Math.min(L,10)-1))*2*(L>10?Math.pow(1.035,L-10):1);
 const atkM=()=>lvATK(DLV),hpM=()=>lvHP(DLV);
 async function chooseLevel(){if(window.HUB&&HUB.pickLv){DLV=Math.max(1,Math.min(DMAX,HUB.pickLv));HUB.pickLv=0;return}/* ホームで選んだ章 */if(DMAX<=1){DLV=1;return}
-  const items=Array.from({length:Math.max(10,DMAX)},(_,i)=>({n:'Lv'+(i+1),d:i+1>DMAX?'（未解放）':DLVTXT[i]||'Lv10の条件＋敵のHP・攻撃がさらに上がる',col:i+1>DMAX?'#666':i>=7?'#f66':i>=4?'#fa6':'#fd8'}));
-  while(true){const i=await choiceScreen('ダンジョンレベル',`クリアするたびに1段階ずつ解放される（終わりなし）。\n上のレベルは下の条件をすべて含む。`,items,{skip:false});if(i<DMAX){DLV=i+1;return}SFX.click()}}
+  const deep=L=>{const nm=window.HUB&&HUB.CH?HUB.CH[L-1]:'';return (nm?'【'+nm+'】':'')+`Lv10の条件＋敵のHP×${(lvHP(L)/lvHP(10)).toFixed(1)}・攻撃×${(lvATK(L)/lvATK(10)).toFixed(1)}`};
+  const items=Array.from({length:75},(_,i)=>({n:'Lv'+(i+1),d:i+1>DMAX?'（未解放）':DLVTXT[i]||deep(i+1),col:i+1>DMAX?'#666':i>=40?'#d6f':i>=10?'#f4a':i>=7?'#f66':i>=4?'#fa6':'#fd8'}));
+  while(true){const i=await choiceScreen('ダンジョンレベル',`クリアするたびに1段階ずつ解放される（Lv75まで）。\n上のレベルは下の条件をすべて含む。`,items,{skip:false});if(i<DMAX){DLV=i+1;return}SFX.click()}}
 const PROLOGUE=()=>{const C=CHARS[SYSK];return `ある日、五つの次元で、同じ瞬間に札が光った。\nトランプの国、麻雀の郷、星詠みの塔、クロマシティ、月影の里――\n\n${C.home}の${C.n}が目をあけると、そこは石造りの迷宮だった。\n\n「ようこそ、札の迷宮へ」\nどこからか、道化師の声がひびく。\n「帰りたければ、鍵を見つけることだね。\n　この迷宮のどこかに、一枚だけあるよ」\n\n――全十五階層。${C.n}は${C.t}の札を握りしめ、階段に足をかけた。`};
 function newRun(){BGM.stop();
   S={eq:{},floor:0,battle:0,gold:0,maxhp:45,hp:45,relics:[],sins:[],cards:[],combo:0,st:emptySt(),used:new Set(),block:0,hand:[],sel:[],deck:[],discard:[]};META.applyBoosts();
@@ -1966,7 +1967,7 @@ async function sinScreen(){const pool=shuffle(SINS.filter(s=>!S.sins.includes(s.
   const i=await choiceScreen('七つの大罪','黒い祭壇が、ささやく。\n「力がほしいか。代わりに、何かを差し出せ」\n大罪と契約すると、強い力と重い代償を得る（一生消えない）。',pool.map(s=>({n:s.n,d:s.d,col:s.col,node:pxText('罪',{size:16,scale:3,color:s.col,shadow:'#000'})})),{skip:'契約しない'});
   if(i>=0){const s=pool[i];S.sins.push(s.id);if(s.id==='lust'){S.maxhp-=15;S.hp=Math.min(S.hp,S.maxhp)}SFX.sin();flash('rgba(200,0,40,.5)')}}
 function lose(){if(S.mode&&window.HUB)return HUB.lost();BGM.stop();SFX.lose();HERO.pose('down',0);S.busy=true;const dl_=speak('die',true);story('力尽きた……',`${CHARS[SYSK].n}「${dl_}」\n\n第${S.floor+1}階層で、あなたの札は尽きた。\n\n遠くで道化師の笑い声がきこえる。\n「残念！ でも、またおいでよ」\n\n（ゲーム達成率：${achv().all}%）`,['もう一度、最初から']).then(META.endRun)}
-function ending(){BGM.stop();const nu=DLV>=DMAX&&DMAX<999;if(nu){DMAX++;LS.set('k52_dlv',DMAX)}const a=achv(),C=CHARS[SYSK];const lv=nu?'★ ダンジョンLv'+DMAX+' が解放された！ ★\n\n':'';
+function ending(){BGM.stop();const nu=DLV>=DMAX&&DMAX<75;if(nu){DMAX++;LS.set('k52_dlv',DMAX)}const a=achv(),C=CHARS[SYSK];const lv=nu?'★ ダンジョンLv'+DMAX+' が解放された！ ★\n\n':'';
   const sins='契約した大罪：'+(S.sins.map(id=>SINS.find(s=>s.id===id).n).join('、')||'なし');
   if(a.all>=80){LS.set('k52_clear','1');story('次元の鍵札',`${lv}黒い王冠が砕けた瞬間、迷宮じゅうの札が光りだした。\n\n出会ってきたモンスター、刻んできた刻印、拾ってきた道具――\nそのすべての記憶が集まって、一枚の金色の札になった。\n\n――次元の鍵札。\n\n扉が開く。五つの光が、それぞれの世界へ帰っていく。\n${C.n}は、最後に一度だけふりかえった。\n\n★★ GAME CLEAR ★★\n\nゲーム達成率：${a.all}%　${sins}`,['もう一度あそぶ'],{img:'ch_key'}).then(META.endRun);
     for(let i=0;i<12;i++)setTimeout(()=>{burst($('panel'),[0,1,2,3],40);flash(`hsla(${i*30},100%,60%,.35)`);SFX.count(i,i)},i*300);return}
@@ -2661,6 +2662,7 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 <script src="meta/gacha.js"></script>
 <script src="meta/map.js"></script>
 <script src="meta/ux.js"></script>
+<script src="meta/shop.js"></script>
 <script>/*FIT_GAME 2026-12-09: whole dungeon screen fits one screen, no scrolling*/
 (function(){const g=document.getElementById('game');if(!g)return;let z=1,busy=false;
 const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,w=Math.max(g.scrollWidth,r.width/z);
