@@ -28,7 +28,7 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <h1>五界の札使い　自動テスト</h1>
-<p>ゲームを下の画面で自動で動かして、ガチャの確率・クリスタルの減り方・二重受け取り・古いセーブ・5人のバトル・運営設定（ops.json）を確かめる。</p>
+<p>ゲームを下の画面で自動で動かして、ガチャの確率・クリスタルの減り方・二重受け取り・古いセーブ・5人のバトル・ステラの逆位置・ツキのこいこい・運営設定（ops.json）を確かめる。</p>
 <p>テスト用のサーバー（JP97）だけを使う。持ち主のセーブには さわらない（さいごに確かめる）。2〜3分かかる。このページを開いたまま、前に出しておいてね。</p>
 <div id="bar"><button id="go" disabled>もう一度テストする</button><span id="sum">準備中…</span></div>
 <ol id="out"></ol>
@@ -213,6 +213,30 @@ async function run(){
         await sleep(150)}
       const e=errs(tb),o=J('k52_chdg')||{},first=o.f&&o.f[CD.w(k).bs[0].id];
       return[played>=2&&!E('META.inRun')&&first&&cr()-c0===(TI[0].first.cr||0)&&!e.length,`役を${played}回・${first?'勝った':'勝てない'}・+${cr()-c0}クリスタル${e.length?'・エラー：'+errTxt(e):''}`]})}
+  await home();
+
+  /* ステラの逆位置・ツキのこいこい（2026-12-12 に決まったルール）。敵の体力を大きくして、とちゅうで倒れないようにしてためす */
+  const fightStart=async k=>{await home();W.CHDG.fight(k,0);if(!await storyClick(20000))throw new Error('はじまりの画面が出ない');
+    if(!await waitFor(()=>{const S=E('S');return S&&S.enemy&&!S.busy&&S.hand&&S.hand.length},15000))throw new Error('バトルが始まらない');E('S.enemy.hp=S.enemy.curhp=99999;S.enemy.shield=0')};
+  const idle=()=>waitFor(()=>!E('S.busy'),30000,100);
+  const pickYaku=()=>E('(()=>{let b=null;for(const s of combos(S.hand))if(s.length<=5){const e=evaluate(s);if(e&&e.lv>=1&&(!b||e.lv>b.lv))b={s,lv:e.lv}}return b&&b.s})()');
+  const selectCards=a=>{const S=E('S');S.sel=[];a.forEach(c=>S.sel.push(c));E('render()')};
+  const fightEnd=async()=>{E('S.enemy.curhp=1;S.enemy.hp=Math.max(1,S.enemy.hp)');const tt=Date.now();while(E('META.inRun')&&Date.now()-tt<40000){const o=D().getElementById('overlay'),sb=D().querySelector('#panel .choices button');
+      if(sb&&o&&!o.classList.contains('hide')){sb.click();await sleep(300);continue}const S=E('S');if(S&&!S.busy&&S.hand&&S.hand.length){selectCards([S.hand[0]]);D().getElementById('playBtn').click()}await sleep(400)}};
+  await T('ツキ：こいこい → ダメージなしでためる → 勝負で×3 → 敵の番に体力が減ると消える',async()=>{const tb=Date.now();await fightStart('hana');const S=E('S'),out=[];
+    let y=pickYaku();if(!y)return[false,'役がない'];selectCards(y);E('S.block=9999');const eh=S.enemy.curhp;D().getElementById('koiBtn').click();await idle();
+    const a=S.koi===1&&S.enemy.curhp===eh;out.push(`こいこい：${S.koi}回・敵の体力 ${eh}→${S.enemy.curhp}`);
+    y=pickYaku();if(!y)return[false,out.join('・')+'・2回目の役がない'];const m1=E('evaluate')(y).mult;S.koi=0;const m0=E('evaluate')(y).mult;S.koi=1;selectCards(y);E('S.block=9999');
+    const eh2=S.enemy.curhp;D().getElementById('playBtn').click();await idle();const b=Math.abs(m1/m0-3)<1e-9&&S.koi===0&&S.enemy.curhp<eh2;out.push(`勝負：倍率×${+(m1/m0).toFixed(2)}・ダメージ ${eh2-S.enemy.curhp}・のこり ${S.koi}`);
+    y=pickYaku();let c=true;if(y){const e=S.enemy,ai=e.pattern.findIndex(p=>p.t==='atk'||p.t==='multi'||p.t==='pierce');if(ai>=0){e.turn=ai;selectCards(y);E('S.block=0;S.hp=S.maxhp');const h0=S.hp;
+      D().getElementById('koiBtn').click();await idle();c=S.koi===0&&S.hp<h0;out.push(`攻撃を受けた：体力 ${h0}→${S.hp}・こいこい ${S.koi}回`)}}
+    await fightEnd();const e=errs(tb);return[a&&b&&c&&!e.length&&!E('META.inRun'),out.join('・')+(e.length?'・エラー：'+errTxt(e):'')]});
+  await T('ステラ：大アルカナの3枚に1枚が逆位置・逆位置の効果・向きの入れかえは1戦闘に1回',async()=>{const tb=Date.now();await fightStart('tarot');const S=E('S');
+    const H=S.hand.slice(),Dk=S.deck.slice();let n=0;for(let i=0;i<3000;i++){S.hand=[];S.deck=[{r:7,s:4}];E('draw(1)');if(S.hand[0].rv)n++}S.hand=H;S.deck=Dk;E('render()');const rate=n/3000;
+    const ev=E('evaluate'),up=ev([{r:12,s:4}]),rv=ev([{r:12,s:4,rv:1}]);const fx=up.post.selfdmg===5&&!rv.post.selfdmg&&Math.abs(rv.mult/up.mult-.75)<1e-9;/* 吊られた男：正位置 ×2・体力-5／逆位置 ×1.5 */
+    const m=S.hand.find(c=>c.s===4);if(!m)return[false,'大アルカナが手札にない'];m.rv=0;selectCards([m]);const pl=()=>D().querySelector('#ability .pill');pl().click();await sleep(150);const f1=m.rv===1&&S.flip===0;pl().click();await sleep(150);const f2=m.rv===1;
+    const hp0=S.hp;E('S.block=9999');selectCards([m]);D().getElementById('playBtn').click();await idle();
+    await fightEnd();const e=errs(tb);return[rate>.28&&rate<.39&&fx&&f1&&f2&&!e.length&&!E('META.inRun'),`逆位置 ${(rate*100).toFixed(1)}%・効果 ${fx?'○':'✕'}・入れかえ ${f1?'○':'✕'}・2回目は入れかわらない ${f2?'○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
   await home();
 
   /* ---------------------------------------------------------------- 運営設定 */
