@@ -258,6 +258,8 @@ button.play{border-image:none;background:linear-gradient(180deg,#ff6a96,#b0204e)
 <div id="overlay" class="ov hide"><div class="panel" id="panel"></div></div>
 <div id="modal" class="ov hide"><div class="panel" id="mpanel"></div></div>
 
+<!-- 2026-12-12 運営と安全：エラーログ・アップデート前の自動バックアップ・こわれたセーブの確認（いちばん先に読む） -->
+<script src="meta/ops-boot.js"></script>
 <script src="data/aibg-1.js"></script>
 <script src="data/aibg-2.js"></script>
 <script src="data/aiimg-1.js"></script>
@@ -295,6 +297,8 @@ const LS={srv:(()=>{try{const n=Math.floor(+localStorage.getItem('k52srv'));retu
   get(k){try{return localStorage.getItem(this.key(k))}catch(e){return null}},
   set(k,v){try{localStorage.setItem(this.key(k),v)}catch(e){}},
   has(n){try{const p=this.pre(n);for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(p?k.indexOf(p+'k52_')===0:k.indexOf('k52_')===0&&!this.GL.test(k))return true}}catch(e){}return false}};
+/* 2026-12-12 運営と安全（meta/ops-boot.js）：セーブを読む前に、アップデート前の自動バックアップ・こわれたセーブの確認・セーブの形の変更 */
+try{window.OPSBOOT&&OPSBOOT(LS)}catch(e){}
 const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 
 /* ===================== ドット文字 ===================== */
@@ -2674,6 +2678,8 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 <script src="meta/rank.js"></script>
 <!-- 2026-12-12：キャラ専用ダンジョン（キャラごとのボス5体・初回報酬・ミッション・称号） -->
 <script src="meta/chdg.js"></script>
+<!-- 2026-12-12：運営と安全（data/ops.json の運営設定・メンテナンス・緊急停止・予定イベント・プレゼント・購入履歴・バックアップ・エラーログの画面） -->
+<script src="meta/ops.js"></script>
 <script>/*FIT_GAME 2026-12-09: whole dungeon screen fits one screen, no scrolling*/
 (function(){const g=document.getElementById('game');if(!g)return;let z=1,busy=false;
 const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,w=Math.max(g.scrollWidth,r.width/z);

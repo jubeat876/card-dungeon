@@ -1,0 +1,8 @@
+{
+  "_説明": "自動テスト用：メンテナンス中の運営設定（tests/auto-test.html が ?opsurl= で読ませる。本番の data/ops.json とは関係ない）",
+  "maintenance": { "on": true, "msg": "テストのメンテナンス中です。", "until": "" },
+  "stop": { "gacha": false, "shop": false, "exchange": false, "rank": false, "chdg": false },
+  "events": [],
+  "news": [],
+  "gifts": []
+}

@@ -268,7 +268,8 @@ function titleUI(){const m=document.getElementById('meta');if(!m)return;artCSS()
 try{titleUI()}catch(e){}
 /* 集計までの時間を動かす（週が変わったら描きなおし） */
 setInterval(()=>{try{const p=document.querySelector('#meta #m-rank.on');if(!p)return;if(+p.dataset.w!==RK.wk()){META.r_rank();return}const b=p.querySelector('.rk2-cd b');if(b)b.textContent=RK.left()}catch(e){}},20000);
-try{RK.sync()}catch(e){}
+/* 2026-12-12：meta/ops.js があるときは、ops.js が運営設定（data/ops.json）を読みおわってから RANK.sync() を呼ぶ（ランキング報酬の緊急停止のため） */
+setTimeout(()=>{if(!window.OPS)try{RK.sync()}catch(e){}},0);
 
 const st=document.createElement('style');st.id='rankCSS';st.textContent=`
 #meta .m-bg[data-t=rank],#meta .m-bg[data-t=exch]{filter:brightness(.42) blur(2px)}

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>五界の札使い 自動テスト</title>
+<!-- tests/auto-test.html ― 五界の札使い 2026-12-12「運営と安全」の自動テスト。
+     ゲームを下の小さな画面（iframe）で開き、テスト用のサーバー JP97（?testsrv=97）で自動で動かして確かめる。
+     持ち主のセーブ（JP1・JP2…）にはさわらない：はじめに全部の控えをとり、さいごに テストが書いたものを元にもどして、同じか確かめる。
+     開くと自動で始まる（2〜3分）。ゲームと同じ場所（…/game/tests/auto-test.html）で開くこと。 -->
+<style>
+body{margin:0;padding:12px;background:#15101f;color:#eee;font:14px/1.6 system-ui,"Hiragino Sans","Yu Gothic",sans-serif}
+h1{font-size:18px;margin:0 0 4px;color:#ffe08a}
+p{margin:4px 0;color:#cbbfe0;font-size:12px}
+#bar{display:flex;gap:10px;align-items:center;margin:8px 0}
+button{font:inherit;padding:6px 16px;border-radius:16px;border:0;background:#ffd86a;color:#1a1020;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5}
+#sum{font-weight:700}
+#sum.ok{color:#8f8}#sum.ng{color:#f88}
+#out{list-style:none;padding:0;margin:6px 0;max-width:760px}
+#out li{padding:3px 8px;border-bottom:1px solid #2c2440;display:flex;gap:8px}
+#out li b{flex:none;width:1.4em;text-align:center}
+#out li.ok b{color:#8f8}#out li.ng b{color:#f66}#out li.h{color:#ffe08a;font-weight:700;border:0;padding-top:10px}
+#out li small{display:block;color:#a99cc0;font-size:11px}
+#box{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#box iframe{width:390px;height:720px;border:1px solid #443a5c;background:#000}
+</style>
+</head>
+<body>
+<h1>五界の札使い　自動テスト</h1>
+<p>ゲームを下の画面で自動で動かして、ガチャの確率・クリスタルの減り方・二重受け取り・古いセーブ・5人のバトル・運営設定（ops.json）を確かめる。</p>
+<p>テスト用のサーバー（JP97）だけを使う。持ち主のセーブには さわらない（さいごに確かめる）。2〜3分かかる。このページを開いたまま、前に出しておいてね。</p>
+<div id="bar"><button id="go" disabled>もう一度テストする</button><span id="sum">準備中…</span></div>
+<ol id="out"></ol>
+<div id="box"></div>
+<script>
+'use strict';
+const TS=97,PRE='s'+TS+':',GAME='../card-dungeon.html';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const $=s=>document.querySelector(s);
+let W=null,F=null,nOK=0,nNG=0;
+const D=()=>W.document;
+const E=c=>W.eval(c);/* ゲームの中の const・let（META・S・LS など）を使う */
+
+/* ------------------------------------------------------------------ 表示 */
+function head(t){const li=document.createElement('li');li.className='h';li.textContent=t;$('#out').appendChild(li)}
+function line(ok,t,d){const li=document.createElement('li');li.className=ok?'ok':'ng';li.innerHTML=`<b>${ok?'○':'✕'}</b><span></span>`;
+  const s=li.querySelector('span');s.textContent=t;if(d!=null&&d!==''){const m=document.createElement('small');m.textContent=d;s.appendChild(m)}
+  $('#out').appendChild(li);ok?nOK++:nNG++;sum();li.scrollIntoView({block:'nearest'});return ok}
+function sum(t){const e=$('#sum');e.textContent=t||`○ ${nOK}　✕ ${nNG}`;e.className=t?'':nNG?'ng':'ok'}
+async function T(name,fn){try{const r=await fn();if(Array.isArray(r))return line(!!r[0],name,r[1]);return line(!!r,name)}catch(e){return line(false,name,'エラー：'+(e&&e.message||e))}}
+
+/* ------------------------------------------------------------------ 待つ */
+async function waitFor(fn,ms,step){ms=ms||10000;step=step||50;const t=Date.now();while(Date.now()-t<ms){try{const v=fn();if(v)return v}catch(e){}await sleep(step)}return null}
+
+/* ------------------------------------------------------------------ 持ち主のセーブを守る */
+const SNAP={},WT=new Set(),WO=new Set();/* WT：テストの画面が書いたキー　WO：ほかの画面（持ち主のゲームなど）が書いたキー */
+addEventListener('storage',e=>{if(!e.key)return;(/[?&]testsrv=/.test(e.url||'')?WT:WO).add(e.key)});
+const keys=()=>{const a=[];for(let i=0;i<localStorage.length;i++)a.push(localStorage.key(i));return a};
+/* 前のテストののこり（JP97 のキー・JP97 の購入履歴とエラー）を消す */
+function sweep(){let n=0;keys().forEach(k=>{if(k.startsWith(PRE)){localStorage.removeItem(k);WT.add(k);n++}});
+  ['k52pay','k52err'].forEach(k=>{try{const a=JSON.parse(localStorage.getItem(k)||'null');if(!Array.isArray(a))return;const b=a.filter(x=>!(x&&x.srv===TS));if(b.length!==a.length){localStorage.setItem(k,JSON.stringify(b));n+=a.length-b.length}}catch(e){}});return n}
+function snapTake(){keys().forEach(k=>SNAP[k]=localStorage.getItem(k));return Object.keys(SNAP).length}
+/* テストが書いたキーだけを元にもどす（ほかの画面だけが書いたキーは、その画面のもの） */
+function snapBack(){const touched=k=>k.startsWith(PRE)||WT.has(k)||!WO.has(k);
+  keys().forEach(k=>{if(!(k in SNAP)&&touched(k))localStorage.removeItem(k)});
+  for(const k in SNAP)if(localStorage.getItem(k)!==SNAP[k]&&touched(k))localStorage.setItem(k,SNAP[k])}
+function snapCheck(){const diff=[],other=[];const all=new Set(keys().concat(Object.keys(SNAP)));
+  all.forEach(k=>{const a=k in SNAP?SNAP[k]:null,b=localStorage.getItem(k);if(a===b)return;(WO.has(k)&&!WT.has(k)&&!k.startsWith(PRE)?other:diff).push(k)});return{diff,other,n:Object.keys(SNAP).length}}
+
+/* ------------------------------------------------------------------ ゲームの画面 */
+function seed(o){keys().forEach(k=>{if(k.startsWith(PRE))localStorage.removeItem(k)});for(const k in o)localStorage.setItem(PRE+k,o[k])}
+async function open(qs,keep){if(!keep)closeAll();const f=document.createElement('iframe');f.src=GAME+'?testsrv='+TS+(qs||'');$('#box').appendChild(f);
+  const w=await waitFor(()=>{const x=f.contentWindow;return x&&x.OPS&&x.OPS.ready&&x.document.getElementById('meta')?x:null},30000);
+  if(!w)throw new Error('ゲームが開かなかった');await sleep(400);if(!keep){F=f;W=w}return{f,w}}
+function closeAll(){document.querySelectorAll('#box iframe').forEach(f=>f.remove());F=W=null}
+async function reload(){const f=F;W=null;f.contentWindow.location.reload();await sleep(300);
+  W=await waitFor(()=>{const x=f.contentWindow;return x&&x.OPS&&x.OPS.ready&&x.document.getElementById('meta')?x:null},30000);if(!W)throw new Error('読みなおせなかった');await sleep(400)}
+const cr=()=>E('META.cr()');
+const lsg=k=>E('LS').get(k);const lss=(k,v)=>E('LS').set(k,v);const lsd=k=>E('LS').del(k);
+const J=k=>{try{return JSON.parse(lsg(k))}catch(e){return null}};
+const mods=()=>D().querySelectorAll('#meta .m-modal');
+const closeMods=()=>mods().forEach(m=>m.remove());
+async function home(){closeMods();E("META.inRun=false");E("META.show('home')");await sleep(700);closeMods()}
+async function page(t){closeMods();E(`META.go('${t}')`);await waitFor(()=>E('META.tab')===t,3000);await sleep(400);closeMods()}
+async function storyClick(ms){const b=await waitFor(()=>{const o=D().getElementById('overlay');const x=D().querySelector('#panel .choices button');return x&&o&&!o.classList.contains('hide')?x:null},ms||15000);if(b){b.click();await sleep(250)}return !!b}
+const errs=t=>E('OPSBOOT').logRead().filter(x=>(x.type==='error'||x.type==='promise')&&x.t>=t&&x.srv===TS);
+const errTxt=a=>a.map(x=>x.msg+(x.at?' @'+x.at:'')).join(' / ').slice(0,300);
+const today=()=>E('META.today()');
+const opsOff=()=>{W.OPS.now=()=>Date.now();W.OPS.set({})};
+const pays=()=>W.OPS.PAY.all();
+
+/* ================================================================== テスト */
+async function run(){
+  $('#go').disabled=true;$('#out').innerHTML='';nOK=nNG=0;sum('テスト中…');WT.clear();WO.clear();for(const k in SNAP)delete SNAP[k];
+  const left=sweep();const n0=snapTake();const t0=Date.now();
+  head('準備');
+  line(true,`持ち主のセーブの控えをとった（${n0}個のキー）`,left?`前のテストののこり ${left}件を消した`:'');
+  const FX=(await (await fetch('fixture-old-save.json',{cache:'no-store'})).json()).keys;
+
+  /* ---------------------------------------------------------------- 古いセーブ */
+  head('古いセーブ・自動バックアップ');
+  seed(Object.assign({},FX,{k52_q:'{"d":"2026-12-11","login":1,'}));/* k52_q をわざとこわす */
+  await open();
+  await T('古いセーブ（バージョンの記録なし）を読みこめる',()=>{const v=J('k52_inv');return[cr()===18540&&+lsg('k52_gold')===1024&&v&&v.length===19&&lsg('k52_char')==='trump',`クリスタル ${cr()}・金貨 ${lsg('k52_gold')}・装備 ${v&&v.length}こ`]});
+  await T('開いたとき、アップデート前の自動バックアップができる',()=>{const a=W.OPSBOOT.bakAll(),b=a[0];const nk=Object.keys(FX).length;
+    return[a.length===1&&b.why==='アップデート前'&&b.from==='記録なし'&&b.n===nk&&b.keys.k52_cr==='18540'&&b.keys.k52_q.startsWith('{"d"'),`バックアップ ${a.length}こ・キー ${b&&b.n}/${nk}・${b&&b.why}（${b&&b.from}）`]});
+  await T('新しいバージョンと、セーブの形の番号を記録する',()=>[lsg('k52_ver')===W.GAME_VER&&lsg('k52_fmt')==='1',`k52_ver=${lsg('k52_ver')}・k52_fmt=${lsg('k52_fmt')}`]);
+  await T('こわれたセーブは初期値にもどして、エラーログに残す（元の文字も取っておく）',()=>{const bad=J('k52_bad')||{},L=W.OPSBOOT.logRead().filter(x=>x.type==='save'&&/k52_q/.test(x.msg));
+    return[lsg('k52_q')==null&&bad.k52_q&&bad.k52_q.raw.startsWith('{"d"')&&L.length===1,L[0]&&L[0].msg]});
+  await T('ホーム画面が出る',async()=>{await home();return D().querySelector('#m-home.on')&&!errs(t0).length});
+  await T('もう一度開いても、バックアップはふえない（同じバージョン）',async()=>{await reload();return[W.OPSBOOT.bakAll().length===1,`バックアップ ${W.OPSBOOT.bakAll().length}こ`]});
+  await T('バックアップは新しい3つまで（古いものから消える）',()=>{for(let i=1;i<=4;i++){lss('k52_ver','old'+i);W.OPSBOOT.boot()}const a=W.OPSBOOT.bakAll();
+    return[a.length===3&&a[2].from==='old4'&&lsg('k52_ver')===W.GAME_VER,`${a.length}こ：${a.map(b=>b.from).join('・')}`]});
+  await T('元に戻す：バックアップのデータにもどる・購入履歴は消えない',async()=>{W.OPS.PAY.add({id:'t-restore',n:'テスト',yen:0,test:true});const np=pays().length;
+    lss('k52_cr','5');lss('k52_zz','x');const ok=W.OPSBOOT.restore(2);const a=W.OPSBOOT.bakAll(),last=a[a.length-1];
+    await reload();const c=cr();
+    return[ok&&c===18540&&lsg('k52_zz')==null&&pays().length===np&&last.why==='もどす前'&&last.keys.k52_cr==='5'&&W.OPSBOOT.bakAll().length===3,`もどしたあと クリスタル ${c}・購入履歴 ${pays().length}件・いちばん新しいバックアップ「${last.why}」`]});
+  await T('元に戻すボタン：ゲームの中で確認してから もどす',async()=>{await home();E('META.p_menu()');await sleep(300);const b=D().querySelector('.m-modal [data-a=ops-bak]');if(!b)return[false,'メニューにない'];b.click();await sleep(300);
+    const r=D().querySelector('.m-modal [data-i]');if(!r)return[false,'一覧にない'];r.click();await sleep(300);const m=[...mods()].pop();const t=m&&m.innerText||'';closeMods();
+    return[/元に戻す？/.test(t)&&/やめる/.test(t)&&m.querySelector('[data-a=go]'),t.replace(/\s+/g,' ').slice(0,60)]});
+
+  /* ---------------------------------------------------------------- ガチャ */
+  head('ガチャ');
+  {const o=W.GACHA.st();delete o.sale;W.GACHA.save(o)}
+  await T('確率：100,000回 引いて、表示どおり（N 55%・R 30%・SR 12%・SSR 3%）',()=>{const EQ=E('EQ'),G=W.GACHA,c=[0,0,0,0],N=100000;for(let i=0;i<N;i++)c[EQ.roll(G.W)]++;
+    const want=G.W.slice(),pc=c.map(x=>x/N*100),ok=want.every((w,i)=>Math.abs(pc[i]-w)<=Math.max(.2,5*Math.sqrt(w/100*(1-w/100)/N)*100));
+    return[ok&&want.join()==='55,30,12,3',pc.map((p,i)=>`${['N','R','SR','SSR'][i]} ${p.toFixed(2)}%`).join('・')]});
+  const stubRoll=async fn=>{const EQ=E('EQ'),r0=EQ.roll;EQ.roll=()=>0;try{return await fn()}finally{EQ.roll=r0}};/* いつも N が出るようにして、天井だけで SR・SSR が出るか見る */
+  await T('天井（ペット・加護・専用）：10回ごとに SR以上、50回目に SSR',()=>stubRoll(()=>{const G=W.GACHA,res={};
+    for(const id of ['pet','bless','ch']){const o=G.st();o.p[id]={sr:0,ssr:0};G.save(o);res[id]=[];for(let i=0;i<50;i++)res[id].push(G.pullX(id,1)[0].r)}
+    const ok=Object.values(res).every(a=>a.every((r,i)=>i===49?r===3:(i+1)%10===0?r===2:r===0));
+    return[ok,Object.entries(res).map(([k,a])=>`${k}：10回目 ${['N','R','SR','SSR'][a[9]]}・50回目 ${['N','R','SR','SSR'][a[49]]}`).join('　')]}));
+  await T('10連は SR以上が1つ確定',()=>stubRoll(()=>{const G=W.GACHA,o=G.st();o.p.pet={sr:0,ssr:0};G.save(o);const a=G.pullX('pet',10).map(x=>x.r);return[a.filter(r=>r>=2).length===1&&a[9]===2,a.join(',')]}));
+  await T('装備召喚の天井：10回ごとに SR以上、50回目に UP装備（SSR）',()=>stubRoll(()=>{const g=E('HUB').gp();g.sr=0;g.up=0;lss('k52_gacha',JSON.stringify(g));const a=[];for(let i=0;i<50;i++)a.push(W.GACHA.pullEq(1)[0]);
+    return[a.every((x,i)=>i===49?x.r===3&&x.up:(i+1)%10===0?x.r===2:x.r===0),`10回目 ${['N','R','SR','SSR'][a[9].r]}・50回目 ${['N','R','SR','SSR'][a[49].r]}${a[49].up?'（UP）':''}`]}));
+  await T('予定のイベントガチャ：期間中だけ名前と確率が変わる（ほかのガチャは そのまま）',()=>{const G=W.GACHA,EQ=E('EQ'),r0=EQ.roll,seen={};
+    W.OPS.set({events:[{id:'ev-t',title:'テスト祭り',gacha:'pet',ssr:6,start:'2026-12-20 00:00',end:'2026-12-25'}]});
+    const at=s=>W.OPS.now=()=>W.OPS.tParse(s);const nm=()=>G.T.find(t=>t.id==='pet').n;
+    EQ.roll=w=>{seen.w=w.slice();return 0};let r;
+    try{at('2026-12-19 23:59');G.pullX('pet',1);const before=[nm(),seen.w.join()];at('2026-12-20 00:00');G.pullX('pet',1);const during=[nm(),seen.w.join()];G.pullEq(1);const eqW=seen.w.join();
+      at('2026-12-26 00:00');G.pullX('pet',1);const after=[nm(),seen.w.join()];
+      r=[before[0]!=='テスト祭り'&&before[1]==='55,30,12,3'&&during[0]==='テスト祭り'&&during[1]==='52,30,12,6'&&eqW==='55,30,12,3'&&after[0]!=='テスト祭り'&&after[1]==='55,30,12,3',
+        `前：${before[1]}　期間中：${during[0]} ${during[1]}（装備召喚 ${eqW}）　後：${after[1]}`]}finally{EQ.roll=r0;opsOff()}
+    return r});
+
+  /* ---------------------------------------------------------------- クリスタル */
+  head('クリスタルの減り方・購入');
+  const mat=o=>{const m=E('HUB').mat();lss('k52_mat',JSON.stringify(Object.assign({},m,o)))};
+  mat({ticket:0});lss('k52_cr','100000');await page('shop');
+  await T('ガチャ4種：1回は150、10連は1500 ちょうど減る',async()=>{const bad=[];
+    for(const id of ['eq','pet','bless','ch'])for(const n of [1,10]){const b=D().querySelector(`#m-shop [data-n="${n}"][data-g="${id}"]`);if(!b){bad.push(id+n+'なし');continue}
+      const c0=cr();b.click();await sleep(120);const d=c0-cr();if(d!==(n>1?1500:150))bad.push(`${id}${n}回：${d}`);await sleep(1700);closeMods()}
+    return[!bad.length,bad.join('・')||'8回とも値段どおり']});
+  await T('召喚札があるときは、札を先に使う（クリスタルは減らない）',async()=>{mat({ticket:10});E('META.r_shop()');await sleep(200);const c0=cr();D().querySelector('#m-shop [data-n="10"][data-g="pet"]').click();await sleep(200);
+    const t=E('HUB').mat().ticket;await sleep(1700);closeMods();return[t===0&&cr()===c0,`札 10→${t}・クリスタル ${c0}→${cr()}`]});
+  await T('パック・素材（クリスタル）：値段どおり減る',async()=>{const H=E('HUB'),bad=[],ok=[];
+    for(const x of H.PACKS.concat(H.RES)){const c=H.cost(x)||{};if(!c.cr)continue;E('META.r_shop()');await sleep(150);const b=D().querySelector(`#m-shop [data-b="${x.id}"]`);if(!b){bad.push(x.id+'なし');continue}
+      const c0=cr();b.click();await sleep(150);const d=c0-cr()+((x.get&&x.get.cr)||0);(d===c.cr?ok:bad).push(`${x.id} ${c.cr}${d===c.cr?'':'→'+d}`)}
+    return[!bad.length&&ok.length>0,ok.concat(bad).join('・')]});
+  await T('冒険の準備（HP+10 は30・コイン+50 は20）：確認してから値段どおり減る',async()=>{const bad=[];
+    for(const [id,p,k] of [['hp',30,'k52_b_hp'],['gold',20,'k52_b_gold']]){E('META.r_shop()');await sleep(150);const it=D().querySelector(`#m-shop .s2-pp .m-item[data-id="${id}"]`);it.click();await sleep(250);
+      const c0=cr(),v0=+(lsg(k)||0);const m=[...mods()].pop();m.querySelector('.m-buy').click();await sleep(150);if(c0-cr()!==p||+(lsg(k)||0)<=v0)bad.push(id);await sleep(900);closeMods()}
+    return[!bad.length,bad.join('・')||'2つとも値段どおり']});
+  await T('クリスタル購入（テスト）：120クリスタルふえて、購入履歴に残る',async()=>{E('META.r_shop()');await sleep(150);const np=pays().length;D().querySelector('#m-shop .s2-crg .m-item[data-id="c1"]').click();await sleep(250);
+    const c0=cr();[...mods()].pop().querySelector('.m-buy').click();await sleep(200);const p=pays(),l=p[p.length-1];await sleep(900);closeMods();
+    return[cr()-c0===120&&p.length===np+1&&l.id==='c1'&&l.yen===120&&l.srv===TS,`+${cr()-c0}・履歴「${l&&l.n}」¥${l&&l.yen}`]});
+  await T('キャラ購入（テスト）：解放されて、購入履歴に ¥1,100',async()=>{lsd('k52_ch_mahjong');E('META.r_shop()');await sleep(150);const np=pays().length,c0=cr();D().querySelector('#m-shop [data-pay="ch_mahjong"]').click();await sleep(250);
+    [...mods()].pop().querySelector('.m-buy').click();await sleep(200);const p=pays(),l=p[p.length-1];await sleep(900);closeMods();
+    return[lsg('k52_ch_mahjong')==='1'&&p.length===np+1&&l.yen===1100&&cr()===c0,`解放 ${lsg('k52_ch_mahjong')}・履歴「${l&&l.n}」¥${l&&l.yen}`]});
+  await T('購入の確認を開いたあとで クリスタルが減っても（別の画面など）、足りないまま買えない',async()=>{lss('k52_cr','40');const v0=lsg('k52_b_hp');E("META.confirm(META.SHOP.find(x=>x.id==='hp'))");await sleep(200);
+    lss('k52_cr','10');const m=[...mods()].pop();m.querySelector('.m-buy').click();await sleep(200);const t=m.querySelector('.m-buy').textContent;closeMods();
+    return[cr()===10&&lsg('k52_b_hp')===v0,`クリスタル 10 のまま（${cr()}）・ボタン「${t}」`]});
+  await T('購入ボタンを2回押しても、1回ぶんだけ',async()=>{lss('k52_cr','1000');E("META.confirm(META.SHOP.find(x=>x.id==='gold'))");await sleep(200);const b=[...mods()].pop().querySelector('.m-buy');b.click();b.click();await sleep(200);closeMods();
+    return[cr()===980,`1000 → ${cr()}`]});
+
+  /* ---------------------------------------------------------------- 二重受け取り */
+  head('二重受け取りの防止');
+  await home();lss('k52_cr','1000');
+  await T('ログインボーナス：2回よばれても1回だけ',async()=>{lss('k52_login',JSON.stringify({d:'2000-01-01',n:1}));const c0=cr();E('META.loginCheck()');E('META.loginCheck()');await sleep(300);closeMods();
+    const want=E('META.LOGIN[1]*(META.isDec()?2:1)');return[cr()-c0===want,`+${cr()-c0}（1回ぶん ${want}）`]});
+  const CD=W.CHDG,TI=CD.TIER;
+  const won=async(k,i)=>{E(`S.mode={kind:'chdg',k:'${k}',i:${i}};META.inRun=true`);const p=W.CHDG.won();await storyClick();await p;await sleep(300);closeMods()};
+  const stn=()=>E('HUB').mat().stone,gld=()=>+lsg('k52_gold')||0;
+  await T('専用ダンジョン：初回報酬は1回だけ（2回目は再挑戦の報酬）',async()=>{lsd('k52_chdg');const c0=cr(),s0=stn();await won('trump',0);const c1=cr(),s1=stn();await won('trump',0);const c2=cr(),s2=stn();const o=J('k52_chdg');
+    const F=TI[0].first,A=TI[0].again;
+    return[c1-c0===(F.cr||0)&&s1-s0===(F.stone||0)&&c2-c1===(A.cr||0)&&s2-s1===(A.stone||0)&&o.a.trump===1,`1回目 クリスタル+${c1-c0}・強化石+${s1-s0}（初回）　2回目 クリスタル+${c2-c1}・強化石+${s2-s1}（再挑戦）`]});
+  await T('専用ダンジョン：再挑戦の報酬は1日3回まで（勝ったときにも確かめる。2つの画面で同時に挑んでも こえない）',async()=>{const o=J('k52_chdg');o.d=today();o.a={trump:3};lss('k52_chdg',JSON.stringify(o));
+    const c0=cr(),s0=stn(),g0=gld(),w0=J('k52_chdg').w;await won('trump',0);const o2=J('k52_chdg');
+    return[cr()===c0&&stn()===s0&&gld()===g0&&o2.a.trump===3&&o2.w===w0&&!E('META.inRun'),`報酬なし（金貨 +${gld()-g0}・強化石 +${stn()-s0}）・今日の回数 ${o2.a.trump}/3`]});
+  await T('専用ダンジョン：ミッション報酬は1回だけ',()=>{const c0=cr(),a=CD.claim('a1'),b=CD.claim('a1');return[a&&!b&&cr()-c0===50,`+${cr()-c0}`]});
+  await T('ランキング：先週の報酬は1回だけ',()=>{const R=W.RANK,wk=R.wk();lss('k52_rk',JSON.stringify({w:wk-1,base:{pw:100,dg:5,tw:1},best:{pw:9000,dg:60,tw:40}}));
+    const c0=cr(),g0=R.gl.n(),a=R.sync(),b=R.sync(),c1=cr();closeMods();return[a&&!b&&c1-c0===a.cr&&R.gl.n()-g0===a.gl&&a.cr>0,`+${c1-c0}クリスタル・栄光 +${R.gl.n()-g0}（${a&&a.cr}・${a&&a.gl}）`]});
+  await T('交換所：今月3回までの品（召喚札×5）は3回だけ',()=>{const R=W.RANK,x=R.items.find(z=>z.id==='tix');lss('k52_glory','100');lsd('k52_rkx');mat({ticket:0});
+    for(let i=0;i<4;i++)R.ex.buy(x);closeMods();const t=E('HUB').mat().ticket;return[t===15&&R.gl.n()===55,`召喚札 +${t}・栄光 100→${R.gl.n()}`]});
+  await T('プレゼント：1人1回だけ',()=>{W.OPS.set({gifts:[{id:'g-t1',title:'テストのお詫び',items:{cr:300,ticket:2},start:'2026-01-01',end:'2099-12-31'}]});mat({ticket:0});const c0=cr(),a=W.OPS.claim('g-t1'),b=W.OPS.claim('g-t1');
+    return[a&&!b&&cr()-c0===300&&E('HUB').mat().ticket===2&&W.OPS.giftLeft().length===0,`+${cr()-c0}クリスタル・召喚札 +${E('HUB').mat().ticket}`]});
+
+  /* ---------------------------------------------------------------- バトル */
+  head('5人のキャラ：バトル');
+  opsOff();lsd('k52_chdg');Object.keys(E('CHARS')).forEach(k=>{if(k!=='trump')lss('k52_ch_'+k,'1')});lss('k52_cr','1000');
+  for(const k of Object.keys(E('CHARS'))){const nm=E('CHARS')[k].n;
+    await T(`${nm}：バトルを始めて、役を出して、勝って報酬（エラーなし）`,async()=>{await home();const tb=Date.now(),c0=cr();W.CHDG.fight(k,0);
+      if(!await storyClick(20000))return[false,'はじまりの画面が出ない'];
+      let played=0,hands=[];const tt=Date.now();
+      while(Date.now()-tt<90000){if(!E('META.inRun'))break;
+        const o=D().getElementById('overlay'),sb=D().querySelector('#panel .choices button');
+        if(sb&&o&&!o.classList.contains('hide')){sb.click();await sleep(300);continue}
+        const S=E('S'),c=D().querySelector('#hand .card');
+        if(S&&!S.busy&&c&&S.enemy){if(played>=1)(S.foes&&S.foes.length?S.foes:[S.enemy]).forEach(f=>{if(f.curhp>1)f.curhp=1});
+          c.click();await sleep(80);if(!S.sel.length){await sleep(200);continue}D().getElementById('playBtn').click();played++;await sleep(500);
+          const hn=D().getElementById('handName');hands.push(hn&&hn.textContent||'');continue}
+        await sleep(150)}
+      const e=errs(tb),o=J('k52_chdg')||{},first=o.f&&o.f[CD.w(k).bs[0].id];
+      return[played>=2&&!E('META.inRun')&&first&&cr()-c0===(TI[0].first.cr||0)&&!e.length,`役を${played}回・${first?'勝った':'勝てない'}・+${cr()-c0}クリスタル${e.length?'・エラー：'+errTxt(e):''}`]})}
+  await home();
+
+  /* ---------------------------------------------------------------- 運営設定 */
+  head('運営設定（data/ops.json）');
+  await T('本番の data/ops.json：正しく読める（メンテナンスなし・停止なし）',async()=>{const ok=await W.OPS.load('data/ops.json');const c=W.OPS.cfg;
+    return[ok&&!W.OPS.err&&!c.maintenance.on&&Object.values(c.stop).every(v=>!v),`お知らせ ${c.news.length}件・イベント ${c.events.length}件・プレゼント ${c.gifts.length}件`]});
+  await T('ops.json が読めないとき：ふつうに遊べる（エラーログに記録）',async()=>{const t=Date.now();W.OPS.set({stop:{gacha:true}});const ok=await W.OPS.load('tests/no-such-file.json');
+    const L=W.OPSBOOT.logRead().filter(x=>x.type==='ops'&&x.t>=t);const r=[!ok&&!W.OPS.stopped('gacha')&&!W.OPS.maint()&&L.length===1,L[0]&&L[0].msg];opsOff();return r});
+  await T('ops.json の書きまちがい（, や " のつけわすれ）：ふつうに遊べる（エラーログに記録）',async()=>{const t=Date.now();const ok=await W.OPS.load('tests/ops-broken.json');
+    const L=W.OPSBOOT.logRead().filter(x=>x.type==='ops'&&x.t>=t);const ok2=await W.OPS.load('tests/fixture-old-save.json');/* 形のちがう JSON */
+    const r=[!ok&&L.length===1&&/書き方/.test(L[0].msg)&&ok2&&!W.OPS.maint()&&!W.OPS.stopped('shop'),`${L[0]&&L[0].msg}／形のちがう設定は むしされた`];opsOff();return r});
+  const top=()=>{const r=D().documentElement.getBoundingClientRect(),el=D().elementFromPoint(r.width/2,r.height/2);return el&&el.closest&&el.closest('#opsMaint')};
+  await T('メンテナンス：画面全体をふさぐ → OFF で消える・終了予定をすぎたら自動で消える',async()=>{W.OPS.set({maintenance:{on:true,msg:'テスト中'}});await sleep(100);const a=!!top(),t=(D().getElementById('opsMaint')||{}).innerText||'';
+    W.OPS.set({});await sleep(50);const b=!D().getElementById('opsMaint');
+    W.OPS.set({maintenance:{on:true,until:'2026-12-31 10:00'}});W.OPS.now=()=>W.OPS.tParse('2026-12-31 09:59');W.OPS.refresh(true);const c=!!D().getElementById('opsMaint');
+    W.OPS.now=()=>W.OPS.tParse('2026-12-31 10:00');W.OPS.refresh(true);const d=!D().getElementById('opsMaint');opsOff();
+    return[a&&/メンテナンス中/.test(t)&&/テスト中/.test(t)&&b&&c&&d,`ふさぐ ${a}・OFFで消える ${b}・終了予定の前 ${c}・すぎたら消える ${d}`]});
+  await T('ファイルでメンテナンス（tests/ops-maint.json）：開いたらすぐメンテナンス画面',async()=>{const x=await open('&opsurl=tests/ops-maint.json',true);const m=x.w.document.getElementById('opsMaint');const t=m&&m.innerText||'';x.f.remove();
+    await sleep(200);const tb=D().getElementById('opsTab');if(tb)tb.remove();/* 2つ目の画面を開いたので止まった、もとの画面を動かす（このテストのためだけ） */
+    return[!!m&&/テストのメンテナンス中/.test(t),t.replace(/\s+/g,' ').slice(0,40)]});
+  await T('緊急停止：ガチャ（引けない・クリスタルは減らない・「ただいま停止中」）',async()=>{W.OPS.set({stop:{gacha:true}});mat({ticket:0});lss('k52_cr','5000');await page('shop');const c0=cr();
+    const r1=W.GACHA.pay(1),b=D().querySelector('#m-shop [data-n="1"][data-g="pet"]'),txt=b&&b.textContent,ban=!!D().querySelector('#m-shop .ops-stop');b&&b.click();await sleep(200);
+    W.OPS.set({});E('META.r_shop()');await sleep(100);const b2=D().querySelector('#m-shop [data-n="1"][data-g="pet"]');const on=b2&&!b2.disabled;
+    return[r1===false&&cr()===c0&&/停止中/.test(txt)&&ban&&on,`止めているあいだ：クリスタル ${c0}→${cr()}・ボタン「${txt}」　再開でもどる ${on}`]});
+  await T('緊急停止：ショップの購入（買えない・確認も開かない）',async()=>{W.OPS.set({stop:{shop:true}});E('META.r_shop()');await sleep(100);const c0=cr(),np=pays().length;
+    D().querySelector('#m-shop .s2-crg .m-item[data-id="c1"]').click();await sleep(200);const m1=mods().length;const H=E('HUB'),r=H.buy(H.PACKS.find(x=>H.cost(x)&&H.cost(x).cr));
+    const it=D().querySelector('#m-shop .s2-pp .m-item[data-id="hp"] .m-pr');const t=it&&it.textContent;closeMods();opsOff();
+    return[!m1&&!r&&cr()===c0&&pays().length===np&&/停止中/.test(t),`確認の画面 ${m1}・パック ${r?'買えた':'買えない'}・表示「${t}」`]});
+  await T('緊急停止：交換所',async()=>{W.OPS.set({stop:{exchange:true}});lss('k52_glory','100');lsd('k52_rkx');await page('exch');const R=W.RANK,x=R.items.find(z=>z.id==='stone');
+    R.ex.buy(x);R.ex.ask(x);const m=mods().length;const ban=!!D().querySelector('#m-exch .ops-stop');closeMods();opsOff();return[R.gl.n()===100&&!m&&ban,`栄光 ${R.gl.n()}・バナー ${ban}`]});
+  await T('緊急停止：ランキング報酬（止めているあいだは わたさず、再開したら1回だけ）',async()=>{const R=W.RANK,wk=R.wk();W.OPS.set({stop:{rank:true}});
+    lss('k52_rk',JSON.stringify({w:wk-1,base:{pw:100,dg:5,tw:1},best:{pw:9000,dg:60,tw:40}}));const c0=cr(),g0=R.gl.n();const a=R.sync();const c1=cr(),h=J('k52_ophold')||{};
+    W.OPS.set({});R.sync();const c2=cr();R.sync();W.OPS.payHeld();const c3=cr();closeMods();
+    return[a&&c1===c0&&h.cr===a.cr&&c2-c0===a.cr&&c3===c2&&R.gl.n()-g0===a.gl,`止めているあいだ +${c1-c0}（ためた ${h.cr}）・再開 +${c2-c1}・もう一度 +${c3-c2}`]});
+  await T('ランキング報酬：ops.json を読みおわる前に週が変わっても、読みおわってから1回だけ',async()=>{const R=W.RANK,wk=R.wk();
+    lss('k52_rk',JSON.stringify({w:wk-1,base:{pw:100,dg:5,tw:1},best:{pw:9000,dg:60,tw:40}}));const c0=cr();W.OPS.ready=false;const a=R.sync();const c1=cr();
+    W.OPS.ready=true;R.sync();R.sync();const c2=cr();closeMods();return[a&&c1===c0&&c2-c0===a.cr,`読む前 +${c1-c0}・読んだあと +${c2-c1}（${a&&a.cr}）`]});
+  await T('緊急停止：専用ダンジョン（挑めない・ミッションも受け取れない・「ただいま停止中」）',async()=>{await home();W.OPS.set({stop:{chdg:true}});W.CHDG.fight('trump',0);await sleep(300);const run=E('META.inRun');
+    const c=W.CHDG.claim('a3');await page('dungeon');const card=!!D().querySelector('#m-dungeon .dg-card.cd .ops-off');await page('chdg');const big=!!D().querySelector('#m-chdg .ops-stop');opsOff();await home();
+    return[!run&&!c&&card&&big,`バトル ${run?'始まった':'始まらない'}・ダンジョンの札 ${card}・専用ダンジョンの画面 ${big}`]});
+  await T('予定のお知らせ・イベント：日時になったら出て、終わったら消える',async()=>{W.OPS.set({news:[{id:'n1',title:'メンテのお知らせ',text:'テスト',start:'2026-12-24 12:00',end:'2026-12-24 18:00'}],events:[{id:'e1',title:'冬祭り',start:'2026-12-24',end:'2026-12-24'}]});
+    const at=s=>{W.OPS.now=()=>W.OPS.tParse(s)};at('2026-12-24 11:59');const a=[W.OPS.news().length,W.OPS.events().length];at('2026-12-24 12:00');const b=[W.OPS.news().length,W.OPS.events().length,W.OPS.tickList().join('/')];
+    at('2026-12-24 23:59');const c=[W.OPS.news().length,W.OPS.events().length];at('2026-12-25 00:00');const d=[W.OPS.news().length,W.OPS.events().length];opsOff();
+    return[a.join()==='0,1'&&b[0]===1&&b[1]===1&&/冬祭り/.test(b[2])&&/メンテのお知らせ/.test(b[2])&&c.join()==='0,1'&&d.join()==='0,0',`前 ${a}・中 ${b[0]},${b[1]}・お知らせ終わり ${c}・日付が変わる ${d}`]});
+  await T('プレゼント：期間外・ほかのサーバーあては受け取れない／ホームに「プレゼント」ボタン',async()=>{W.OPS.set({gifts:[{id:'g-old',title:'昔',items:{cr:1},start:'2026-01-01',end:'2026-01-02'},{id:'g-jp1',title:'JP1だけ',items:{cr:1},servers:[1]},{id:'g-ok',title:'いま',items:{cr:100}}]});
+    await home();E('HUB.topExtra()');const btn=D().querySelector('#meta .m-side.l [data-p=ogift]');const ids=W.OPS.gifts().map(g=>g.id).join();const x=W.OPS.claim('g-old'),y=W.OPS.claim('g-jp1');
+    btn&&btn.click();await sleep(250);const m=[...mods()].pop(),t=m&&m.innerText||'';const go=m&&m.querySelector('[data-g="g-ok"]');const c0=cr();go&&go.click();await sleep(200);const c1=cr();closeMods();opsOff();E('HUB.topExtra()');
+    return[ids==='g-ok'&&!x&&!y&&btn&&/プレゼント/.test(t)&&c1-c0===100&&!D().querySelector('#meta [data-p=ogift]'),`見えるもの「${ids}」・ボタン ${!!btn}・受け取り +${c1-c0}`]});
+  await T('2つの画面で同じサーバーを開くと、古いほうが止まる（プレゼントも1回だけ）',async()=>{const tb=D().getElementById('opsTab');if(tb)tb.remove();
+    W.OPS.set({gifts:[{id:'g-two',title:'2画面',items:{cr:10}}]});const c0=cr();const x=await open('',true);await sleep(800);
+    const blocked=!!D().getElementById('opsTab');x.w.OPS.set({gifts:[{id:'g-two',title:'2画面',items:{cr:10}}]});const a=W.OPS.claim('g-two'),b=x.w.OPS.claim('g-two');x.f.remove();opsOff();
+    return[blocked&&a&&!b&&cr()-c0===10,`古い画面 ${blocked?'止まった':'止まらない'}・受け取り +${cr()-c0}`]});
+  await T('テストのあいだ、ゲームのエラーが出ていない',()=>{const e=errs(t0);return[!e.length,e.length?errTxt(e):'エラー 0件']});
+
+  /* ---------------------------------------------------------------- 後かたづけ */
+  head('後かたづけ');closeAll();await sleep(800);snapBack();await sleep(100);
+  const r=snapCheck();line(!r.diff.length,`持ち主のセーブ：もとどおり（${r.n}個のキーを確認）`,(r.diff.length?'ちがう：'+r.diff.join('・'):'すべて同じ')+(r.other.length?`／テスト中に ほかの画面（ゲーム）が書いたキー：${r.other.join('・')}（そのまま）`:''));
+  sum();$('#go').disabled=false;document.title=(nNG?'✕ ':'○ ')+'自動テスト';window.TEST_DONE={ok:nOK,ng:nNG,ms:Date.now()-t0}}
+
+const okPlace=/^https?:$/.test(location.protocol);
+$('#go').onclick=()=>!okPlace?sum('ゲームと同じサーバーで開いてね（例：http://localhost:8733/game/tests/auto-test.html）。ファイルを直接 開くと動かない'):run().catch(e=>{line(false,'テストが止まった','エラー：'+(e&&e.message||e));closeAll();snapBack();sum();$('#go').disabled=false;window.TEST_DONE={ok:nOK,ng:nNG,err:String(e)}});
+addEventListener('load',()=>setTimeout(()=>$('#go').onclick(),300));
+</script>
+</body>
+</html>
