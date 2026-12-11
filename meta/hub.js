@@ -230,7 +230,7 @@ Object.assign(HUB,{
 
 /* =================================================================== 画面 */
 const NAV=[['shop',()=>PIC('tab_shop'),'ショップ'],['gear',()=>PIC('tab_gear','tab_train'),'装備'],['home',()=>PIC('tab_home'),'冒険'],['grow',()=>PIC('tab_grow','it_buff'),'育成',1],['dungeon',()=>PIC('tab_dungeon','it_4'),'ダンジョン',1]];
-const TIPS=['同じレア度の装備3つで「合成」すると、1つ上のレア度に','トレーニングと遺物は、5人ぜんいんに効く','道化師の塔のチケットは2時間で1回復','日替わりダンジョンは毎日0時にチケットが回復','クリアした段は「スキップ」で一瞬で報酬がもらえる','遠征の金貨と強化石は、最大12時間ぶんたまる','いらない装備は「分解」で強化石と金貨に','召喚は10回以内にSR以上、50回以内にUP装備が確定','5Lvごとにトレーニングのランク報酬がもらえる','冒険で深く進むほど、持ち帰る金貨がふえる'];
+const TIPS=['ガチャは4種類：装備・ペット・加護・専用','動画を見ると、ガチャごとに1日4回 引ける','冒険で10階層すすむごとに SSR確定券がもらえる','かぶった装備は強化石になる。強化石で強くしよう','ダンジョンLvをはじめて突破すると、24時間のセール','「地図」で、この迷宮の敵を先にたしかめられる','トレーニングと遺物は、5人ぜんいんに効く','道化師の塔のチケットは2時間で1回復','日替わりダンジョンは毎日0時にチケットが回復','クリアした段は「スキップ」で一瞬で報酬がもらえる','遠征の金貨と強化石は、最大12時間ぶんたまる','いらない装備は「分解」で強化石と金貨に','召喚は10回以内にSR以上、50回以内にSSRが確定','5Lvごとにトレーニングのランク報酬がもらえる','冒険で深く進むほど、持ち帰る金貨がふえる'];
 HUB.patch=function(m){if(m.dataset.hub)return;m.dataset.hub='1';
   if(!document.getElementById('hubCSS')){const st=document.createElement('style');st.id='hubCSS';st.textContent=CSS();document.head.appendChild(st)}
   const fxl=m.querySelector('#m-fx');['gear','grow','dungeon'].forEach(t=>{if(!m.querySelector('#m-'+t)){const d=document.createElement('div');d.className='m-page';d.id='m-'+t;m.insertBefore(d,fxl)}});
@@ -314,18 +314,18 @@ META.r_gear=function(){const p=document.getElementById('m-gear'),ks=Object.keys(
 <div class="t-body"><div class="t-col">${EQ.SL.slice(0,4).map(slot).join('')}</div><div class="t-pic" style="--c:${C.col}"><img src="${PIC('mo_'+k+'_idle',C.img)}" alt=""></div><div class="t-col">${EQ.SL.slice(4).map(slot).join('')}</div></div>
 <div class="t-stats">${[['hp','HP'],['atk','攻撃'],['def','防御']].map(([q,n])=>`<div><small>${n}</small><b>+${t[q]||0}${q==='atk'?'%':''}</b></div>`).join('')}<div class="pw"><small>戦力</small><b>${N(HUB.power(k))}</b></div></div>
 <div class="t-sub">${EQ.fmt(ex)||'スロットをタップして付けかえ'}<br><small>装備＋育成＋遺物の合計</small></div>
-<div class="hb-bar"><span class="t-cnt">持ち物 ${v.length}</span>${HUB.rw({stone:m.stone},'s')}<button class="hb-sbtn" data-a="dis">分解</button><button class="hb-sbtn gr" data-a="fuse">合成</button></div>
+<div class="hb-bar"><span class="t-cnt">持ち物 ${v.length}</span>${HUB.rw({stone:m.stone},'s')}<button class="hb-sbtn" data-a="dis">分解</button><button class="hb-sbtn gr" data-a="ci">専用</button></div>
 <div class="hb-inv">${sorted.map(cell).join('')||'<div class="m-note2">まだ装備がない。ショップの召喚やダンジョンで手に入る</div>'}</div>`;
   p.querySelectorAll('.t-arw').forEach(b=>b.onclick=()=>{this.sfx();const i=ks.indexOf(k);this.trainK=ks[(i+ +b.dataset.d+ks.length)%ks.length];this.r_gear()});
   p.querySelectorAll('.t-slot').forEach(b=>b.onclick=()=>{this.sfx();this.slotPop(k,b.dataset.s)});
   p.querySelectorAll('.hb-pre [data-p]').forEach(b=>b.onclick=()=>{this.sfx();const i=+b.dataset.p;if(HUB.preLoad(k,i))HUB.toast(`プリセット${i+1}を付けた`);else HUB.toast(`プリセット${i+1}：「保存」で今の装備を記録`);this.r_gear()});
   p.querySelector('.hb-pre .sv').onclick=()=>{this.sfx();const i=HUB.pre(k).cur;HUB.preSave(k,i);HUB.toast(`プリセット${i+1}に保存した`);this.r_gear()};
-  p.querySelector('[data-a=dis]').onclick=()=>{this.sfx();HUB.disPop()};p.querySelector('[data-a=fuse]').onclick=()=>{this.sfx();this.fusePop()};
+  p.querySelector('[data-a=dis]').onclick=()=>{this.sfx();HUB.disPop()};p.querySelector('[data-a=ci]').onclick=()=>{this.sfx();if(window.GACHA)GACHA.ciListPop(k)};
   p.querySelectorAll('.hb-inv .t-cell').forEach(b=>b.onclick=()=>{this.sfx();HUB.itemPop(b.dataset.u)})};
 
 META.upPop=function(u){const it=EQ.item(u);if(!it)return;const lv=it.lv||0,max=lv>=EQ.MAXLV,mats=EQ.inv().filter(x=>x.u!==u&&x.s===it.s&&x.r===it.r&&EQ.free(x.u)&&!x.lk).sort((a,b)=>(a.lv||0)-(b.lv||0)),c=HUB.upCost(it),ok=HUB.has(c),m=HUB.mat();
   this.pop(`<div class="m-t">強化</div><div class="t-up q${it.r}"><img src="${this.eqIc(it)}" alt=""><b>${EQ.name(it)}</b><small>${EQ.fmt(EQ.st(it))}${max?'':`<br>▼<br><em>${EQ.fmt(EQ.st({...it,lv:lv+1}))}</em>`}</small></div>
-${max?'<div class="m-note2">最大まで強化ずみ</div>':`<div class="hb-acts col"><button class="m-buy s" data-a="st"${ok?'':' disabled'}>${HUB.rw(c,'s')}で強化</button><button class="m-buy s" data-a="dup"${mats.length?'':' disabled'}>同じ装備1つで強化（${mats.length}）</button></div><div class="m-note2">所持 ${HUB.rw({stone:m.stone,gold:HUB.gold()},'s')}<br>最大 +${EQ.MAXLV}</div>`}`,
+${max?'<div class="m-note2">最大まで強化ずみ</div>':`<div class="hb-acts col"><button class="m-buy s" data-a="st"${ok?'':' disabled'}>${HUB.rw(c,'s')}で強化</button></div><div class="m-note2">所持 ${HUB.rw({stone:m.stone,gold:HUB.gold()},'s')}<br>最大 +${EQ.MAXLV}</div>`}`,
     d=>{const go=(f)=>{if(!f())return;snd('upgrade');d.remove();this.r_gear();this.upPop(u)};const a=d.querySelector('[data-a=st]'),b=d.querySelector('[data-a=dup]');
       if(a)a.onclick=()=>go(()=>HUB.upStone(u));if(b)b.onclick=()=>go(()=>mats.length&&EQ.enhance(u,mats[0].u))})};
 META.fusePop=function(){const v=EQ.inv().filter(x=>EQ.free(x.u)&&!x.lk&&x.r<3).sort((a,b)=>a.r-b.r||(a.lv||0)-(b.lv||0)||a.s.localeCompare(b.s));let sel=[];
@@ -411,7 +411,7 @@ Object.assign(HUB,{
 META.r_shop=function(){const p=document.getElementById('m-shop'),t=HUB.stab;
   p.innerHTML=`<div class="hb-tabs">${[['gacha','召喚'],['pack','パック'],['res','資源'],['pay','購入']].map(([k,n])=>`<button data-s="${k}" class="${t===k?'on':''}">${n}</button>`).join('')}</div><div class="hb-sw"></div>`;
   p.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{this.sfx();HUB.stab=b.dataset.s;this.r_shop()});
-  const w=p.querySelector('.hb-sw');({gacha:()=>HUB.sGacha(w),pack:()=>HUB.sPack(w),res:()=>HUB.sRes(w),pay:()=>{w.innerHTML=`<div class="m-grid">${this.PAY.map(i=>this.card(i,'pay')).join('')}</div>`;this.bind(w,this.PAY)}}[t]||(()=>HUB.sGacha(w)))()};
+  const w=p.querySelector('.hb-sw');({gacha:()=>HUB.sGacha(w),pack:()=>HUB.sPack(w),res:()=>HUB.sRes(w),pay:()=>{w.innerHTML=`${window.GACHA?GACHA.saleBanner():''}<div class="m-grid">${this.PAY.filter(i=>!(i.hide&&i.hide())).map(i=>this.card(i,'pay')).join('')}</div><div class="m-note2">¥10,000で 15,000クリスタル（10連10回ぶん）</div>`;this.bind(w,this.PAY)}}[t]||(()=>HUB.sGacha(w)))()};
 META.r_gacha=function(){HUB.stab='gacha';if(this.tab==='shop')this.r_shop()};
 Object.assign(HUB,{
   sGacha(w){const G=EQ.GACHA,g=this.gp(),m=this.mat(),up=this.upSlots(),se=this.season(),cr=META.cr();

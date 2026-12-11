@@ -1460,6 +1460,7 @@ function rankHands(a,rk){const n=a.length;if(n<2)return[];const rs=a.map(rk);if(
 /* 共通：役の決定とカード1枚ずつの効果 */
 function cardFx(c,sc,dbl){const f={chip:cardChip(c),madd:0,xm:1,heal:0,block:0,post:{}};const k=dbl?2:1;/* dbl：フラッシュ・フルハウスなどでマークの効果×2 */
   if(c.s===0&&dbl)f.chip+=6;if(c.s===1)f.heal+=(has('blood')?4:2)*k;if(c.s===2)f.block+=3*k;if(c.s===3)f.madd+=.5*k;
+  {const q=S.eq||{};/* 専用の札の力（meta/gacha.js のキャラ専用ガチャ） */if(c.s===0&&q.sc)f.chip+=q.sc*k;if(c.s===1&&q.sh)f.heal+=q.sh*k;if(c.s===2&&q.sb)f.block+=q.sb*k;if(c.s===3&&q.sm)f.madd+=q.sm*k}
   const e=c.en;if(e==='ruby')f.madd+=2;if(e==='rainbow')f.xm*=1.5;if(e==='legend')f.xm*=3;if(e==='steel')f.block+=8;if(e==='emerald')f.heal+=5;if(e==='glass')f.xm*=2;if(e==='lucky'){f.madd+=1;f.post.coin=(f.post.coin||0)+5}
   if(e==='vamp')f.post.vamp=1;if(e==='clock')f.post.clock=(f.post.clock||0)+1;if(e==='glass')f.post.glass=[...(f.post.glass||[]),c];
   if(SYS().fx)SYS().fx(c,f,sc||[]);if(SYSK==='mahjong'&&S.dora&&c.s===S.dora.s&&c.r===S.dora.r&&!c.joker)f.xm*=2;if(e==='echo'){f.chip*=2;f.madd*=2;f.heal*=2;f.block*=2}return f}
@@ -1568,12 +1569,15 @@ const has=id=>S.relics.includes(id),sin=id=>S.sins.includes(id);
 let seen=new Set(JSON.parse(LS.get('k52_seen')||'[]'));
 function markSeen(id){seen.add(id);LS.set('k52_seen',JSON.stringify([...seen]))}
 
-let DLV=1,DMAX=Math.max(1,Math.min(10,+(LS.get('k52_dlv')||1)));
+let DLV=1,DMAX=Math.max(1,Math.min(999,+(LS.get('k52_dlv')||1)));/* ダンジョンLvは終わりなし：クリアするたびに1つ上が解放 */
 const DLVTXT=['入門：敵の攻撃・体力が弱め。戦闘後に体力6回復。捨て直し2回','敵が少し強くなる','普通の戦闘後の回復がなくなる','捨て直しが1回になる','ショップの値段+30%','敵が5ターン目から怒りだす','最大体力-5で始まる','階層の主の体力+20%','ジョーカーが出にくくなる（半分）','ラスボスが真の力を出す（体力+30%・攻撃+15%）'];
-const dl=n=>DLV>=n;const atkM=()=>(.7+.07*(DLV-1))*2,hpM=()=>(.8+.06*(DLV-1))*2;
+const dl=n=>DLV>=n;
+/* Lv11からは、Lv10の条件のまま 敵のHPが1Lvごとに×1.12、攻撃が×1.07 */
+const lvHP=L=>(.8+.06*(L-1))*2*(L>10?Math.pow(1.12,L-10):1),lvATK=L=>(.7+.07*(L-1))*2*(L>10?Math.pow(1.07,L-10):1);
+const atkM=()=>lvATK(DLV),hpM=()=>lvHP(DLV);
 async function chooseLevel(){if(window.HUB&&HUB.pickLv){DLV=Math.max(1,Math.min(DMAX,HUB.pickLv));HUB.pickLv=0;return}/* ホームで選んだ章 */if(DMAX<=1){DLV=1;return}
-  const items=DLVTXT.map((t,i)=>({n:'Lv'+(i+1),d:i+1>DMAX?'（未解放）':t,col:i+1>DMAX?'#666':i>=7?'#f66':i>=4?'#fa6':'#fd8'}));
-  while(true){const i=await choiceScreen('ダンジョンレベル',`クリアするたびに1段階ずつ解放される（最大10）。\n上のレベルは下の条件をすべて含む。`,items,{skip:false});if(i<DMAX){DLV=i+1;return}SFX.click()}}
+  const items=Array.from({length:Math.max(10,DMAX)},(_,i)=>({n:'Lv'+(i+1),d:i+1>DMAX?'（未解放）':DLVTXT[i]||'Lv10の条件＋敵のHP・攻撃がさらに上がる',col:i+1>DMAX?'#666':i>=7?'#f66':i>=4?'#fa6':'#fd8'}));
+  while(true){const i=await choiceScreen('ダンジョンレベル',`クリアするたびに1段階ずつ解放される（終わりなし）。\n上のレベルは下の条件をすべて含む。`,items,{skip:false});if(i<DMAX){DLV=i+1;return}SFX.click()}}
 const PROLOGUE=()=>{const C=CHARS[SYSK];return `ある日、五つの次元で、同じ瞬間に札が光った。\nトランプの国、麻雀の郷、星詠みの塔、クロマシティ、月影の里――\n\n${C.home}の${C.n}が目をあけると、そこは石造りの迷宮だった。\n\n「ようこそ、札の迷宮へ」\nどこからか、道化師の声がひびく。\n「帰りたければ、鍵を見つけることだね。\n　この迷宮のどこかに、一枚だけあるよ」\n\n――全十五階層。${C.n}は${C.t}の札を握りしめ、階段に足をかけた。`};
 function newRun(){BGM.stop();
   S={eq:{},floor:0,battle:0,gold:0,maxhp:45,hp:45,relics:[],sins:[],cards:[],combo:0,st:emptySt(),used:new Set(),block:0,hand:[],sel:[],deck:[],discard:[]};META.applyBoosts();
@@ -1589,17 +1593,19 @@ function SK(c,a,hp,f,st,strong){const R=Math.round;return c==='H'?{t:'atk',v:R(a
   c==='X'?{t:'seal',v:R(a*.5),k:strong?3:2}:c==='Y'?{t:'shrink',v:R(a*.5),k:strong?3:2}:c==='Z'?{t:'jam',v:R(a*.6),k:1}:{t:'atk',v:a}}
 function skillSet(name,a,hp,f,st,strong){return(SKILLS[name]||[['攻撃','A'],['強撃','H'],['守り','G']]).map(([nm,c])=>({...SK(c,a,hp,f,st,strong),nm}))}
 function sealCards(){if(!S.sealN)return;const c=shuffle(S.hand.filter(x=>!x.joker&&x.en!=='shadow')).slice(0,S.sealN);c.forEach(x=>x.sealed=S.turnNo);S.sealN=0;if(c.length){say(`手札が${c.length}枚 封印された！`,'#c8f');SFX.elem&&SFX.elem('curse')}}
-function makeEnemy(ent,f,guard,boss){let hp=Math.round(72*Math.pow(1.45,f)*(boss?3.4:guard?2.2:1)*(boss?1:.9+Math.random()*.2));hp=Math.round(hp*hpM()*(dl(8)&&guard&&!boss?1.2:1)*(dl(10)&&boss?1.3:1));if(sin('greed'))hp=Math.round(hp*1.25);
+function makeEnemy(ent,f,guard,boss,v){/* v：決まった形のダンジョンの {hv:体力のゆらぎ, t:最初の行動}（meta/map.js） */let hp=Math.round(72*Math.pow(1.45,f)*(boss?3.4:guard?2.2:1)*(boss?1:v&&v.hv?v.hv:.9+Math.random()*.2));hp=Math.round(hp*hpM()*(dl(8)&&guard&&!boss?1.2:1)*(dl(10)&&boss?1.3:1));if(sin('greed'))hp=Math.round(hp*1.25);
   const a=Math.round((6+f*3.2)*(boss?1.3:guard?1.3:1)*atkM()*(dl(10)&&boss?1.15:1));const st=ELEM[ent.el].st;
   const pattern=skillSet(ent.name,a,hp,f,st,guard||boss);
-  return{...ent,hp,curhp:hp,pattern,turn:boss?0:Math.random()*3|0,shield:0,str:0,st:emptySt(),weak:WEAK[ent.el],guard,boss,phase:1}}
+  return{...ent,hp,curhp:hp,pattern,turn:boss?0:v&&v.t!=null?v.t:Math.random()*3|0,shield:0,str:0,st:emptySt(),weak:WEAK[ent.el],guard,boss,phase:1}}
 async function nextBattle(){META.reach(S.floor+1);const f=S.floor,guard=S.battle===1,boss=f===14&&guard;
-  S.order=newOrder();S.orderDone=false;S.orderReady=false;S.spCut=false;if(S.battle===0&&f<14){const race=FLOOR_RACE[f];const opts=GROSTER.filter(g=>g.fam===race&&!S.used.has(g.id));S.gcand=opts.length?opts:GROSTER.filter(g=>g.fam===race);S.gpick=S.gcand[Math.random()*S.gcand.length|0]}
-  const ent=boss?BOSSES.joker:guard?S.gpick:pickEnemy(f,false);if(guard&&!boss)S.used.add(ent.id);let e=makeEnemy(ent,f,guard,boss);
-  if(!guard&&!boss){const r=Math.random();const n=f===0?(r<.5?1:2):(r<.25?1:r<.7?2:3);if(n>1){const hm=n===2?.6:.45,am=n===2?.65:.5;const grp=[e];for(let i=1;i<n;i++)grp.push(makeEnemy(pickEnemy(f,false),f,false,false));
+  /* 決まった形のダンジョン：ダンジョンLvごとに、どの階にどの敵がいるかは毎回同じ（meta/map.js の DPLAN。地図で見られる） */
+  const pf=(!S.mode&&window.DPLAN)?DPLAN.get(DLV)[f]:null;
+  S.order=newOrder();S.orderDone=false;S.orderReady=false;S.spCut=false;if(S.battle===0&&f<14){if(pf){S.gpick=pf.g.e;S.gcand=[pf.g.e]}else{const race=FLOOR_RACE[f];const opts=GROSTER.filter(g=>g.fam===race&&!S.used.has(g.id));S.gcand=opts.length?opts:GROSTER.filter(g=>g.fam===race);S.gpick=S.gcand[Math.random()*S.gcand.length|0]}}
+  const ent=boss?BOSSES.joker:guard?S.gpick:pf?pf.n[0].e:pickEnemy(f,false);if(guard&&!boss)S.used.add(ent.id);let e=makeEnemy(ent,f,guard,boss,pf?(guard?pf.g:pf.n[0]):null);
+  if(!guard&&!boss){const r=Math.random();const n=pf?pf.n.length:f===0?(r<.5?1:2):(r<.25?1:r<.7?2:3);if(n>1){const hm=n===2?.6:.45,am=n===2?.65:.5;const grp=[e];for(let i=1;i<n;i++)grp.push(pf?makeEnemy(pf.n[i].e,f,false,false,pf.n[i]):makeEnemy(pickEnemy(f,false),f,false,false));
     grp.forEach(g=>{g.hp=g.curhp=Math.max(1,Math.round(g.hp*hm));g.pattern=g.pattern.map(a=>a.v?{...a,v:Math.max(1,Math.round(a.v*am))}:a)});e=grp}}
   bgTheme=THEMES[f];
-  if(S.battle===0)await story(`第${f+1}階層`,FLOORS[f].a+(f<14?`\n\nうわさでは、この階層の主は【${FAMNAME[FLOOR_RACE[f]]}】。\n${S.gcand.length>1?'どちらが待つかは、会うまでわからない。':'残るは、あと一体。'}`:''),['進む'],f<14?S.gcand:null,true);
+  if(S.battle===0)await story(`第${f+1}階層`,FLOORS[f].a+(f<14?(pf?`\n\nこの階層の主は【${FAMNAME[FLOOR_RACE[f]]}】の ${S.gpick.name}。\n（「地図」で、この先の敵をたしかめられる）`:`\n\nうわさでは、この階層の主は【${FAMNAME[FLOOR_RACE[f]]}】。\n${S.gcand.length>1?'どちらが待つかは、会うまでわからない。':'残るは、あと一体。'}`):''),['進む'],f<14?S.gcand:null,!pf);
   await walk(guard,boss);
   if(boss)await story('最深部の広間','「ようこそ、異世界の札使いくん！」\n道化師は両手を広げた。\n「帰りたいんだろう？ だったら、ボクに勝ってごらん！」',['⚔ 戦う'],ent);
   startBattle(e)}
@@ -1906,7 +1912,8 @@ async function win(){META.q('kill',(S.foes||[1]).length);S.busy=true;focusFoe(S.
   if(e.guard){await relicScreen();if([3,7,11].includes(f))await sinScreen();
     await story(`第${f+1}階層 ― 踏破`,FLOORS[f].p,['先へ進む']);S.floor++;S.battle=0}
   else S.battle=1;
-  if(f>=4&&Math.random()<.35){await story('あやしい商人','「おや、こんな所でお客とは。\n　見ていきな。損はさせないよ」',['店に入る']);await shopScreen()}
+  const pf=(!S.mode&&window.DPLAN)?DPLAN.get(DLV)[f]:null;/* 商人の場所もダンジョンLvごとに決まっている */
+  if(pf?pf.shop[e.guard?1:0]:(f>=4&&Math.random()<.35)){await story('あやしい商人','「おや、こんな所でお客とは。\n　見ていきな。損はさせないよ」',['店に入る']);await shopScreen()}
   nextBattle()}
 function choiceScreen(title,msg,items,opt={}){const skip=opt.skip===undefined?'えらばない':opt.skip;return new Promise(res=>{const p=$('panel');p.innerHTML='';popIn(p);
   p.appendChild(pxText(title,{size:14,scale:1.6,color:'#ffe080',color2:'#ff9a30'}));if(msg)p.appendChild(pxText(msg,{size:12,scale:1.4,color:'#ddd',maxW:640}));
@@ -1959,7 +1966,7 @@ async function sinScreen(){const pool=shuffle(SINS.filter(s=>!S.sins.includes(s.
   const i=await choiceScreen('七つの大罪','黒い祭壇が、ささやく。\n「力がほしいか。代わりに、何かを差し出せ」\n大罪と契約すると、強い力と重い代償を得る（一生消えない）。',pool.map(s=>({n:s.n,d:s.d,col:s.col,node:pxText('罪',{size:16,scale:3,color:s.col,shadow:'#000'})})),{skip:'契約しない'});
   if(i>=0){const s=pool[i];S.sins.push(s.id);if(s.id==='lust'){S.maxhp-=15;S.hp=Math.min(S.hp,S.maxhp)}SFX.sin();flash('rgba(200,0,40,.5)')}}
 function lose(){if(S.mode&&window.HUB)return HUB.lost();BGM.stop();SFX.lose();HERO.pose('down',0);S.busy=true;const dl_=speak('die',true);story('力尽きた……',`${CHARS[SYSK].n}「${dl_}」\n\n第${S.floor+1}階層で、あなたの札は尽きた。\n\n遠くで道化師の笑い声がきこえる。\n「残念！ でも、またおいでよ」\n\n（ゲーム達成率：${achv().all}%）`,['もう一度、最初から']).then(META.endRun)}
-function ending(){BGM.stop();const nu=DLV>=DMAX&&DMAX<10;if(nu){DMAX++;LS.set('k52_dlv',DMAX)}const a=achv(),C=CHARS[SYSK];const lv=nu?'★ ダンジョンLv'+DMAX+' が解放された！ ★\n\n':'';
+function ending(){BGM.stop();const nu=DLV>=DMAX&&DMAX<999;if(nu){DMAX++;LS.set('k52_dlv',DMAX)}const a=achv(),C=CHARS[SYSK];const lv=nu?'★ ダンジョンLv'+DMAX+' が解放された！ ★\n\n':'';
   const sins='契約した大罪：'+(S.sins.map(id=>SINS.find(s=>s.id===id).n).join('、')||'なし');
   if(a.all>=80){LS.set('k52_clear','1');story('次元の鍵札',`${lv}黒い王冠が砕けた瞬間、迷宮じゅうの札が光りだした。\n\n出会ってきたモンスター、刻んできた刻印、拾ってきた道具――\nそのすべての記憶が集まって、一枚の金色の札になった。\n\n――次元の鍵札。\n\n扉が開く。五つの光が、それぞれの世界へ帰っていく。\n${C.n}は、最後に一度だけふりかえった。\n\n★★ GAME CLEAR ★★\n\nゲーム達成率：${a.all}%　${sins}`,['もう一度あそぶ'],{img:'ch_key'}).then(META.endRun);
     for(let i=0;i<12;i++)setTimeout(()=>{burst($('panel'),[0,1,2,3],40);flash(`hsla(${i*30},100%,60%,.35)`);SFX.count(i,i)},i*300);return}
@@ -2650,6 +2657,10 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 </script>
 <!-- ホーム・装備・育成・ダンジョン・ショップ（2026-12 アップデート）。無くてもゲームは前のまま動く -->
 <script src="meta/hub.js"></script>
+<!-- 2026-12-11：ガチャ4種・動画・天井・セール（gacha.js）、決まった形のダンジョンと地図（map.js）、画面の切りかえ演出とキャラごとのタップ演出（ux.js） -->
+<script src="meta/gacha.js"></script>
+<script src="meta/map.js"></script>
+<script src="meta/ux.js"></script>
 <script>/*FIT_GAME 2026-12-09: whole dungeon screen fits one screen, no scrolling*/
 (function(){const g=document.getElementById('game');if(!g)return;let z=1,busy=false;
 const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,w=Math.max(g.scrollWidth,r.width/z);
