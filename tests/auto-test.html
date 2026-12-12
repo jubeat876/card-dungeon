@@ -104,6 +104,12 @@ async function run(){
   await open();
   await T('ロード画面（kv10）は読みおわると消える・タイトルのまとめ絵は2枚（kv_title・kv_title2）からランダム',async()=>{const gone=!!(await waitFor(()=>!D().getElementById('boot-ld'),5000));
     const ks=E('UX.kvs'),k=E('UX.kv');return[gone&&ks.length===2&&ks.includes(k)&&ks.every(x=>E(`META.img('${x}')`)),`ロード画面 ${gone?'消えた':'のこっている'}・まとめ絵 ${ks.join('・')}（今回 ${k}）`]});
+  await T('効果音：ぜんぶエラーなく鳴る・ドットの音（矩形波・パルス波・ザラザラのノイズ）を使っていない',()=>{const S=E('SFX'),bad=[];
+    const calls=[['click'],['select',[7]],['deselect'],['type'],['step',[0]],['discard'],['count',[2,6]],['hand',[7,4]],['combo',[6]],['hit',[400,4]],['weak'],['enemy',[true]],['block'],['guard'],['buff'],['heal'],
+      ...['burn','freeze','shock','poison','bleed','curse','bless'].map(e=>['elem',[e]]),['win'],['lose'],['upgrade'],['bang'],['sin'],['phase']];
+    for(const[k,a]of calls){try{S[k](...(a||[]))}catch(e){bad.push(k+'：'+e.message)}}
+    const src=E('tone.toString()+noise.toString()'),chip=/setPeriodicWave|osc\.type=o\.type|i%step/.test(src);
+    return[!bad.length&&!chip,`${calls.length}種類${bad.length?'・エラー：'+bad.join(' / '):'・エラーなし'}${chip?'・ドットの音の作り方が残っている':''}`]});
   await T('古いセーブ（バージョンの記録なし）を読みこめる',()=>{const v=J('k52_inv');return[cr()===18540&&+lsg('k52_gold')===1024&&v&&v.length===19&&lsg('k52_char')==='trump',`クリスタル ${cr()}・金貨 ${lsg('k52_gold')}・装備 ${v&&v.length}こ`]});
   await T('開いたとき、アップデート前の自動バックアップができる',()=>{const a=W.OPSBOOT.bakAll(),b=a[0];const nk=Object.keys(FX).length;
     return[a.length===1&&b.why==='アップデート前'&&b.from==='記録なし'&&b.n===nk&&b.keys.k52_cr==='18540'&&b.keys.k52_q.startsWith('{"d"'),`バックアップ ${a.length}こ・キー ${b&&b.n}/${nk}・${b&&b.why}（${b&&b.from}）`]});

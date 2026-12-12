@@ -387,24 +387,57 @@ function gridCanvas(rows,pal,scale=2,outline='#100818'){const key=rows.join('|')
   cv.style.width=src.width/10*scale+'px';cv.style.height=src.height/10*scale+'px';return cv}
 const icon=(k,s=2)=>gridCanvas(ICONS[k],IPAL,s);
 
-/* ===================== 効果音（ピコピコ） ===================== */
-let AC=null,master,delay,muted=false;const waves={};
-function ac(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.3;master.connect(AC.destination);
-  delay=AC.createDelay();delay.delayTime.value=.11;const fb=AC.createGain();fb.gain.value=.35;delay.connect(fb);fb.connect(delay);delay.connect(master);
-  [.125,.25].forEach(d=>{const n=32,re=new Float32Array(n),im=new Float32Array(n);for(let i=1;i<n;i++)re[i]=2*Math.sin(Math.PI*i*d)/(Math.PI*i);waves[d]=AC.createPeriodicWave(re,im)})}
+/* ===================== 効果音（2026-12-12 ドットの「ピコピコ」をやめた） =====================
+   オーナーの決定「ドットじゃない効果音」。矩形波・パルス波・ザラザラのノイズ（ビットを落とした音）は使わない。
+   ・tone() の type：'sine' / 'triangle' はそのまま、'sawtooth' はフィルターをかけたアナログ風の2本重ね、
+     それ以外（前の矩形波 'square'・'p12'・'p25'）は FM のベル・マリンバ風の音（p12＝ガラスのベル、p25＝マリンバ、square＝やわらかいベル）
+   ・noise() はなめらかなノイズ（前の crunch は、音を少し低くして重さにする）
+   ・echo は、前の「ピッピッ」と返るやまびこではなく、部屋の残響（リバーブ）に送る
+   ・最後にコンプレッサーで音量をそろえる。BGM（下の SONGS）もこの音で鳴る */
+let AC=null,master,delay,muted=false,NZ=null;
+function ac(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
+  const cp=AC.createDynamicsCompressor();cp.threshold.value=-16;cp.knee.value=12;cp.ratio.value=3;cp.attack.value=.004;cp.release.value=.2;cp.connect(AC.destination);
+  master=AC.createGain();master.gain.value=.34;master.connect(cp);
+  const n=AC.sampleRate*1.8|0,ir=AC.createBuffer(2,n,AC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.2)*(i<AC.sampleRate*.01?i/(AC.sampleRate*.01):1)}
+  const cv=AC.createConvolver();cv.buffer=ir;const rg=AC.createGain();rg.gain.value=.45;cv.connect(rg);rg.connect(master);
+  delay=AC.createGain();delay.connect(cv);/* 残響に送る口（名前は前のまま delay） */
+  NZ=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);{const d=NZ.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}}
   if(AC.state==='suspended')AC.resume();return AC}
-function tone(f,dur,o={}){if(muted)return;const a=ac();const t=a.currentTime+(o.when||0);const osc=a.createOscillator(),g=a.createGain();
-  if(o.type==='p12')osc.setPeriodicWave(waves[.125]);else if(o.type==='p25')osc.setPeriodicWave(waves[.25]);else osc.type=o.type||'square';
-  osc.frequency.setValueAtTime(f,t);if(o.slide)osc.frequency.exponentialRampToValueAtTime(Math.max(20,f*o.slide),t+dur);
-  const v=o.vol??.2;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);osc.connect(g);g.connect(master);if(o.echo)g.connect(delay);osc.start(t);osc.stop(t+dur+.05)}
-function noise(dur,o={}){if(muted)return;const a=ac();const t=a.currentTime+(o.when||0);const len=Math.max(1,a.sampleRate*dur|0);const buf=a.createBuffer(1,len,a.sampleRate);const d=buf.getChannelData(0);
-  let last=0;const step=o.crunch||1;for(let i=0;i<len;i++){if(i%step===0)last=Math.random()*2-1;d[i]=last}
-  const src=a.createBufferSource();src.buffer=buf;const fl=a.createBiquadFilter();fl.type=o.bp?'bandpass':o.hp?'highpass':'lowpass';fl.frequency.value=o.bp||o.hp||o.lp||6000;
+/* 音量の形：すぐ立ち上がって、なめらかに消える（プチッという音を出さない） */
+function env(g,t,v,a,dur){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(Math.max(.0002,v),t+a);g.gain.exponentialRampToValueAtTime(.0002,t+Math.max(a+.02,dur))}
+function tone(f,dur,o={}){if(muted)return;const a=ac();const t=a.currentTime+(o.when||0),ty=o.type||'square',v=o.vol??.2,g=a.createGain();
+  const glide=(p,k=1)=>{p.setValueAtTime(f*k,t);if(o.slide)p.exponentialRampToValueAtTime(Math.max(20,f*o.slide*k),t+dur)};
+  let end;
+  if(ty==='sawtooth'){/* アナログ風：少しずらしたノコギリ波2本を、だんだん閉じるフィルターに通す */
+    end=t+dur+.1;const lp=a.createBiquadFilter();lp.type='lowpass';lp.Q.value=1.5;lp.frequency.setValueAtTime(Math.min(14000,f*9),t);lp.frequency.exponentialRampToValueAtTime(Math.max(90,f*1.4),t+dur);
+    [-7,7].forEach(dt=>{const s=a.createOscillator();s.type='sawtooth';glide(s.frequency);s.detune.value=dt;s.connect(lp);s.start(t);s.stop(end)});lp.connect(g);env(g,t,v*.6,.012,dur)}
+  else if(ty==='sine'||ty==='triangle'){end=t+dur+.08;const s=a.createOscillator();s.type=ty;glide(s.frequency);s.connect(g);s.start(t);s.stop(end);env(g,t,v*1.1,.004,dur)}
+  else{/* FM：ベル・マリンバ風（前のピコピコの代わり） */
+    const r=ty==='p12'?3.5:ty==='p25'?2:1.41,ix=ty==='p12'?2.4:ty==='p25'?3.2:1.5,ring=dur*1.5+.06;end=t+ring+.08;
+    const c=a.createOscillator(),m=a.createOscillator(),mg=a.createGain();c.type=m.type='sine';glide(c.frequency);glide(m.frequency,r);
+    mg.gain.setValueAtTime(f*ix,t);mg.gain.exponentialRampToValueAtTime(Math.max(1,f*.08),t+Math.max(.04,ring*.6));m.connect(mg);mg.connect(c.frequency);c.connect(g);
+    c.start(t);m.start(t);c.stop(end);m.stop(end);env(g,t,v*1.2,.003,ring)}
+  g.connect(master);if(o.echo)g.connect(delay)}
+function noise(dur,o={}){if(muted)return;const a=ac();const t=a.currentTime+(o.when||0);
+  const src=a.createBufferSource();src.buffer=NZ;if(o.crunch)src.playbackRate.value=Math.max(.4,1/(1+o.crunch*.12));
+  const fl=a.createBiquadFilter();fl.type=o.bp?'bandpass':o.hp?'highpass':'lowpass';fl.frequency.value=o.bp||o.hp||o.lp||6000;if(o.bp)fl.Q.value=o.q||1.1;
   if(o.sweep)fl.frequency.exponentialRampToValueAtTime(o.sweep,t+dur);
-  const g=a.createGain();g.gain.setValueAtTime(o.vol??.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);src.connect(fl);fl.connect(g);g.connect(master);src.start(t)}
+  const g=a.createGain();env(g,t,o.vol??.2,Math.min(.008,dur*.25),dur);src.connect(fl);fl.connect(g);g.connect(master);if(o.echo)g.connect(delay);
+  src.start(t,Math.random()*1.4);src.stop(t+dur+.05)}
+/* 合成の部品：「ドン」（打撃の芯）・「シュッ」（風を切る）・「パチパチ」（火の粉） */
+function thump(f0,f1,dur,v,when=0){if(muted)return;const a=ac(),t=a.currentTime+when,s=a.createOscillator(),g=a.createGain();s.type='sine';
+  s.frequency.setValueAtTime(f0,t);s.frequency.exponentialRampToValueAtTime(f1,t+dur*.55);s.connect(g);g.connect(master);env(g,t,v,.002,dur);s.start(t);s.stop(t+dur+.05)}
+function whoosh(dur,f0,f1,v,when=0,q=.9){if(muted)return;const a=ac(),t=a.currentTime+when,src=a.createBufferSource(),bp=a.createBiquadFilter(),g=a.createGain();
+  src.buffer=NZ;bp.type='bandpass';bp.Q.value=q;bp.frequency.setValueAtTime(f0,t);bp.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(.0002,t);g.gain.exponentialRampToValueAtTime(v,t+dur*.45);g.gain.exponentialRampToValueAtTime(.0002,t+dur);
+  src.connect(bp);bp.connect(g);g.connect(master);src.start(t,Math.random());src.stop(t+dur+.05)}
+function crackle(dur,v,when=0){if(muted)return;for(let i=0;i<dur*45;i++)noise(.01+Math.random()*.012,{bp:1800+Math.random()*4000,q:2,vol:v*(.35+Math.random()*.65),when:when+Math.random()*dur})}
+function chime(semis,gap,v,when=0,o={}){semis.forEach((s,i)=>tone(nf(s),o.dur||.45,{type:o.type||'p12',vol:v,when:when+i*gap,echo:true}))}
+function brass(semis,dur,v,when=0){semis.forEach(s=>tone(nf(s),dur,{type:'sawtooth',vol:v,when,echo:true}))}
 const C5=523.25,nf=s=>C5*Math.pow(2,s/12);
 const PENT=[0,2,4,7,9,12,14,16,19,21,24,26,28,31,33,36];
-// ===== BGM（オリジナル曲・ドット音源） =====
+// ===== BGM（オリジナル曲）。2026-12-12 から上の tone()／noise() のドットじゃない音（ベル・マリンバ・なめらかなドラム）で鳴る。
+//       いずれ music/ の新しいバンドの曲（87〜136）に入れかえる予定 =====
 const SONGS={
  road:{bpm:138,tr:0,bass:'off',drum:1,arp:[0,1,2,3,2,1,3,1],
   ch:[[-3,0,4],[-7,-3,0],[0,4,7],[-5,-1,2],[-3,0,4],[-7,-3,0],[-5,-1,2],[-8,-4,-1]],
@@ -433,11 +466,14 @@ const BGM={name:null,timer:null,step:0,next:0,
     while(this.next<AC.currentTime+.2){bgmStep(g,this.step,this.next-AC.currentTime,sd);this.next+=sd;this.step++}},
   stop(){clearInterval(this.timer);this.timer=null;this.name=null},
   pause(){clearInterval(this.timer);this.timer=null},resume(){if(this.name&&!this.timer)this.run()}};
+/* 効果音（2026-12-12 作りなおし）：名前と引数は前のまま。確かめるページ：tests/sfx.html */
 const SFX={
-  step(i){noise(.04,{hp:i%2?600:900,vol:.09})},
-  bang(){[0,7,12].forEach((s,i)=>tone(nf(s+12),.08,{type:'p25',vol:.14,when:i*.04}));noise(.1,{hp:3000,vol:.08})},
-  select(r){tone(nf(r-2),.06,{type:'p25',vol:.12})},deselect(){tone(nf(-5),.05,{type:'p25',vol:.1})},
-  click(){tone(nf(7),.04,{type:'p12',vol:.1})},type(){tone(nf(12+Math.random()*3|0),.025,{type:'p12',vol:.035})},
+  step(i){thump(i%2?95:110,55,.09,.16);noise(.05,{lp:900,vol:.05})},/* 足音：やわらかい「トッ」 */
+  bang(){thump(170,48,.4,.42);noise(.28,{lp:2600,vol:.16});chime([12,19,24],.035,.05,.03)},
+  select(r){noise(.045,{bp:2600+r*70,q:1.4,vol:.22});tone(nf(r+10),.07,{type:'p25',vol:.09})},/* 札をつまむ：紙の「シャッ」＋小さなマリンバ */
+  deselect(){noise(.04,{bp:1700,q:1.4,vol:.2});tone(nf(-1),.06,{type:'p25',vol:.07})},
+  click(){tone(nf(19),.035,{type:'sine',vol:.12});noise(.012,{hp:6500,vol:.07})},/* ボタン：小さな「コッ」 */
+  type(){noise(.012,{bp:3000+Math.random()*1500,q:2,vol:.11})},/* 文字送り：ささやかな「カタ」 */
   count(i,combo){const key=Math.min(combo,8);const s=PENT[Math.min(i+key,PENT.length-1)]+(combo>=6?5:0);const f=nf(s);
     tone(f,.13,{type:combo>=2?'p12':'p25',vol:.16,echo:combo>=4});if(combo>=2)tone(f*2,.09,{type:'triangle',vol:.08,when:.02});
     if(combo>=4)tone(f*1.5,.12,{type:'p25',vol:.06,when:.04,echo:true});if(combo>=6)noise(.05,{hp:6000,vol:.08})},
@@ -445,27 +481,29 @@ const SFX={
     for(let i=0;i<n;i++)tone(nf(root+ch[i]-12),.16,{type:i%2?'p12':'p25',vol:.13,when:i*.045,echo:lv>=4||combo>=3});
     if(lv>=6)for(let i=0;i<6;i++)tone(nf(root+24+ch[i%4]),.08,{type:'triangle',vol:.07,when:.3+i*.04,echo:true})},
   combo(c){for(let i=0;i<Math.min(c,8);i++)tone(nf(i*3+c),.07,{type:'p12',vol:.1,when:i*.03,echo:true});if(c>=5){tone(110,.5,{type:'triangle',vol:.3,slide:.5});noise(.3,{lp:900,vol:.15})}},
-  hit(dmg,combo){const big=Math.min(1,dmg/400);noise(.12+big*.35,{lp:3000+big*4000,vol:.2+big*.15,crunch:2+(combo>=3?4:0)});tone(440,.18+big*.2,{type:'square',vol:.18,slide:.12});
-    if(dmg>=100)tone(90,.4+big*.4,{type:'triangle',vol:.35,slide:.3});if(combo>=3)for(let i=0;i<6;i++)tone(nf(36-i*2+combo),.07,{type:'p12',vol:.06,when:.12+i*.05,echo:true})},
-  weak(){tone(nf(31),.06,{type:'p12',vol:.15});tone(nf(36),.12,{type:'p12',vol:.15,when:.06,echo:true})},
-  enemy(big){tone(big?160:220,.3,{type:'sawtooth',vol:.16,slide:.25});noise(.22,{lp:1500,vol:.2,crunch:3})},
-  block(){tone(1600,.08,{type:'triangle',vol:.15});tone(2400,.12,{type:'triangle',vol:.1,when:.03});noise(.05,{hp:5000,vol:.1})},
-  guard(){tone(300,.15,{type:'square',vol:.12,slide:1.5});noise(.1,{hp:3000,vol:.1})},
-  buff(){tone(150,.4,{type:'sawtooth',vol:.14,slide:3})},
-  heal(){[0,4,7,12].forEach((s,i)=>tone(nf(s+12),.12,{type:'sine',vol:.15,when:i*.06}))},
-  discard(){for(let i=0;i<4;i++)noise(.05,{hp:2000+i*1000,vol:.1,when:i*.05})},
-  elem(e){({burn(){noise(.35,{lp:400,sweep:4000,vol:.2,crunch:2});tone(120,.3,{type:'p25',vol:.1,slide:2})},
-    freeze(){[36,40,43].forEach((s,i)=>tone(nf(s),.2,{type:'triangle',vol:.1,when:i*.05,echo:true}))},
-    shock(){noise(.15,{hp:3000,vol:.25,crunch:8});tone(1200,.2,{type:'square',vol:.1,slide:.1})},
-    poison(){[12,8,5,1].forEach((s,i)=>tone(nf(s),.06,{type:'sine',vol:.15,when:i*.06,slide:1.4}))},
-    bleed(){noise(.3,{bp:800,sweep:5000,vol:.25})},
-    curse(){tone(110,.6,{type:'sawtooth',vol:.1});tone(116,.6,{type:'sawtooth',vol:.1})},
-    bless(){[24,28,31,36].forEach((s,i)=>tone(nf(s),.2,{type:'sine',vol:.12,when:i*.05,echo:true}))}})[e]?.()},
-  win(){[0,4,7,12,7,12,16,19].forEach((s,i)=>tone(nf(s),.14,{type:i%2?'p12':'p25',vol:.15,when:i*.09}));tone(nf(24),.6,{type:'triangle',vol:.15,when:.75,echo:true})},
-  lose(){[7,6,5,4,0,-5].forEach((s,i)=>tone(nf(s-12),.25,{type:'p25',vol:.15,when:i*.2}))},
-  upgrade(){[0,7,12,19,24].forEach((s,i)=>tone(nf(s+5),.12,{type:'triangle',vol:.15,when:i*.05,echo:true}));noise(.2,{hp:7000,vol:.08,when:.2})},
-  sin(){[-24,-21,-18,-13].forEach((s,i)=>tone(nf(s),1.2,{type:'p25',vol:.1,when:i*.15,echo:true}));noise(.8,{lp:300,vol:.2,crunch:6})},
-  phase(){tone(55,1.6,{type:'sawtooth',vol:.25,slide:.5});tone(58,1.6,{type:'square',vol:.12,slide:.5});noise(1.2,{lp:500,vol:.25,crunch:6});[0,1,6,7].forEach((s,i)=>tone(nf(s-12),.3,{type:'p25',vol:.12,when:.4+i*.18,echo:true}))}
+  /* 攻撃が当たった：「ドン」の芯＋「バシッ」のノイズ。ダメージが大きいほど低く重く。コンボ3以上はベルのきらめき */
+  hit(dmg,combo){const big=Math.min(1,dmg/400);noise(.02,{hp:2500,vol:.16});thump(150+big*30,42,.22+big*.3,.42+big*.18);noise(.12+big*.32,{lp:2200+big*3500,vol:.2+big*.12});
+    if(dmg>=100)thump(75,28,.5+big*.5,.32+big*.15,.02);if(combo>=3)chime([36,33,31,28,24].map(s=>s+combo%5),.045,.05,.1,{dur:.3})},
+  weak(){noise(.03,{hp:5000,vol:.09});chime([31,36],.06,.11,0,{dur:.35})},/* 弱点：「キンッ」 */
+  enemy(big){whoosh(.2,500,2600,.1);thump(big?115:165,45,.3,.24,.16);noise(.22,{lp:1300,vol:.11,when:.16})},/* 敵の攻撃：「シュッ」→「ドン」 */
+  block(){tone(1250,.22,{type:'p12',vol:.1});tone(1870,.28,{type:'p12',vol:.07,when:.012});noise(.06,{hp:4500,vol:.1})},/* 防いだ：金属の「カキン」 */
+  guard(){whoosh(.28,350,2200,.12);chime([7,14],.05,.07,.08,{type:'p25',dur:.4})},/* 守りをかためる */
+  buff(){tone(150,.5,{type:'sawtooth',vol:.11,slide:3});whoosh(.45,400,3500,.07);chime([19,24],.08,.05,.3)},/* 力がみなぎる */
+  heal(){chime([12,16,19,24],.065,.1,0,{type:'p25',dur:.5});noise(.6,{hp:6000,sweep:12000,vol:.04,when:.1})},/* 回復：やさしいベル */
+  discard(){for(let i=0;i<4;i++)noise(.05,{bp:1800+i*700,q:1.3,vol:.13,when:i*.05})},/* 札を捨てる：紙の音 */
+  elem(e){({burn(){noise(.42,{lp:350,sweep:3800,vol:.17});crackle(.45,.09);thump(95,50,.3,.14)},/* 炎：ボッ＋パチパチ */
+    freeze(){chime([36,40,43,48],.045,.07,0,{dur:.6});noise(.5,{hp:7000,vol:.05})},/* 氷：ガラスのベル */
+    shock(){noise(.18,{bp:3200,q:.8,vol:.4});crackle(.2,.22);tone(1800,.18,{type:'sawtooth',vol:.1,slide:.25})},/* 雷：バチッ */
+    poison(){[0,5,2,8].forEach((s,i)=>tone(nf(s-5),.09,{type:'sine',vol:.11,when:i*.07,slide:1.5}))},/* 毒：あぶく */
+    bleed(){whoosh(.18,1400,5200,.2);noise(.09,{bp:850,vol:.13,when:.13})},/* 出血：切りさく */
+    curse(){tone(110,.7,{type:'sawtooth',vol:.09,slide:.85});tone(117,.7,{type:'sawtooth',vol:.09,slide:.85});noise(.6,{lp:500,sweep:150,vol:.1})},/* 呪い：低いうなり */
+    bless(){chime([24,28,31,36],.05,.08);whoosh(.6,800,6000,.05)}})[e]?.()},/* 祝福 */
+  /* 勝利：金管風の和音で「パッ・パッ・パーン」＋ベル */
+  win(){brass([0,4,7],.13,.07,0);brass([0,4,7],.13,.07,.16);brass([-12,0,4,7,12],.95,.07,.32);chime([19,24,28,31],.07,.05,.34,{dur:.6});thump(110,45,.4,.25,.32)},
+  lose(){[7,5,3,0,-5].forEach((s,i)=>tone(nf(s-12),.45,{type:'triangle',vol:.13,when:i*.22}));tone(nf(-29),1.6,{type:'sawtooth',vol:.06,when:.4})},/* 負け：ゆっくり下がる */
+  upgrade(){chime([5,12,17,24,29],.05,.09,0,{dur:.5});whoosh(.4,600,7000,.07);brass([5,9,12],.6,.035,.26)},/* 強化：のぼるベル */
+  sin(){[-24,-21,-18,-13].forEach((s,i)=>tone(nf(s),1.3,{type:'sawtooth',vol:.06,when:i*.15}));noise(.9,{lp:260,vol:.2});thump(60,30,1.2,.3)},/* 不穏 */
+  phase(){thump(62,24,1.6,.55);whoosh(1.4,160,2800,.2);noise(1.3,{lp:420,vol:.22});[0,1,6,7].forEach((s,i)=>tone(nf(s-12),.5,{type:'sawtooth',vol:.07,when:.4+i*.18,echo:true}))}/* ボスの変身 */
 };
 
 /* ===================== ドット絵エンジン（敵） ===================== */

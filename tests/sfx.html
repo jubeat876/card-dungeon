@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>効果音を聴く — ディメンション・ラビリンス</title>
+<style>
+  body{margin:0;background:#151320;color:#eee;font:15px/1.6 "Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif}
+  header{padding:16px 18px 6px}
+  h1{margin:0 0 4px;font-size:20px}
+  .lead{color:#aab;font-size:13px;margin:0}
+  section{padding:6px 18px 10px}
+  h2{font-size:15px;color:#ffd860;margin:12px 0 6px}
+  .row{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#2a2540;color:#fff;border:1px solid #4a4370;border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+  button:active{transform:scale(.97)}
+  button small{display:block;color:#aab;font-size:11px}
+  button.on{background:#ffd860;color:#222;border-color:#ffd860}
+  #err{color:#ff8a8a;padding:0 18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>効果音を聴く</h1>
+  <p class="lead">ゲームの効果音を、ボタンで1つずつ鳴らせます。前のドット（ピコピコ）の音をやめて、ベル・マリンバ・打撃・紙の音などにしました。<br>
+  音はゲーム本体（card-dungeon.html）の中身をそのまま読んで鳴らしているので、ゲームと同じ音です。</p>
+</header>
+<div id="err"></div>
+<main id="list"></main>
+<script>
+(async function(){
+  const err=m=>{document.getElementById('err').textContent=m};
+  let S;
+  try{
+    const html=await (await fetch('../card-dungeon.html',{cache:'no-store'})).text();
+    const a=html.indexOf('/* ===================== 効果音'),b=html.indexOf('/* ===================== ドット絵エンジン');
+    if(a<0||b<0)throw new Error('ゲームの中の効果音の場所が見つかりませんでした');
+    (0,eval)(html.slice(a,b)+';window.__S={SFX,BGM,SONGS};');
+    S=window.__S;
+  }catch(e){err('読みこめませんでした：'+e.message);return}
+  const {SFX,BGM}=S;
+  const G=[
+    ['操作',[['ボタン','click',()=>SFX.click()],['札をえらぶ','select',()=>SFX.select(7)],['札をもどす','deselect',()=>SFX.deselect()],
+      ['文字送り','type',()=>{for(let i=0;i<8;i++)setTimeout(()=>SFX.type(),i*45)}],['足音','step',()=>{for(let i=0;i<4;i++)setTimeout(()=>SFX.step(i),i*260)}],['札を捨てる','discard',()=>SFX.discard()]]],
+    ['役と得点',[['得点を数える','count',()=>{for(let i=0;i<5;i++)setTimeout(()=>SFX.count(i,1),i*120)}],['得点（コンボ6）','count',()=>{for(let i=0;i<5;i++)setTimeout(()=>SFX.count(i,6),i*120)}],
+      ['役（小）','hand(1)',()=>SFX.hand(1,0)],['役（中）','hand(4)',()=>SFX.hand(4,2)],['役（大）','hand(7)',()=>SFX.hand(7,4)],['コンボ3','combo(3)',()=>SFX.combo(3)],['コンボ6','combo(6)',()=>SFX.combo(6)]]],
+    ['バトル',[['攻撃（小）','hit(40)',()=>SFX.hit(40,0)],['攻撃（大）','hit(400)',()=>SFX.hit(400,1)],['攻撃（コンボ）','hit(150,4)',()=>SFX.hit(150,4)],['弱点','weak',()=>SFX.weak()],
+      ['敵の攻撃','enemy',()=>SFX.enemy(false)],['敵の攻撃（強）','enemy(big)',()=>SFX.enemy(true)],['防いだ','block',()=>SFX.block()],['守る','guard',()=>SFX.guard()],['強化','buff',()=>SFX.buff()],['回復','heal',()=>SFX.heal()]]],
+    ['属性',[['炎','burn',()=>SFX.elem('burn')],['氷','freeze',()=>SFX.elem('freeze')],['雷','shock',()=>SFX.elem('shock')],['毒','poison',()=>SFX.elem('poison')],
+      ['出血','bleed',()=>SFX.elem('bleed')],['呪い','curse',()=>SFX.elem('curse')],['祝福','bless',()=>SFX.elem('bless')]]],
+    ['演出',[['勝利','win',()=>SFX.win()],['負け','lose',()=>SFX.lose()],['強化成功','upgrade',()=>SFX.upgrade()],['ドーン','bang',()=>SFX.bang()],['不穏','sin',()=>SFX.sin()],['ボスの変身','phase',()=>SFX.phase()]]],
+  ];
+  const list=document.getElementById('list');
+  list.innerHTML=G.map(([h,bs],gi)=>`<section><h2>${h}</h2><div class="row">${bs.map(([n,k],i)=>`<button data-g="${gi}" data-i="${i}">${n}<small>${k}</small></button>`).join('')}</div></section>`).join('')+
+    `<section><h2>いまのBGM（つなぎ）</h2><p class="lead">ゲームの今のBGMも、ドットじゃない音で鳴るようにしました。新しいバンドの曲ができたら入れかえる予定です。</p><div class="row" style="margin-top:6px">${['road','boss','final','final2'].map(k=>`<button data-b="${k}">${{road:'ダンジョン',boss:'ボス',final:'ラスボス',final2:'ラスボス（第2形態）'}[k]}<small>${k}</small></button>`).join('')}<button data-b="">止める</button></div></section>`;
+  list.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if('b' in b.dataset){list.querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('on',x===b&&!!b.dataset.b));if(b.dataset.b)BGM.play(b.dataset.b);else BGM.stop();return}
+    try{G[b.dataset.g][1][b.dataset.i][2]()}catch(x){err('エラー：'+x.message)}});
+})();
+</script>
+</body>
+</html>
