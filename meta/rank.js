@@ -164,8 +164,8 @@ const X=[
     give(){return eqRes('pet',5)}},
   {id:'bless',sec:0,get n(){return((EQ.NM.bless||[])[3]||'世界の加護')+' +5'},get d(){return `SSRの加護「${(EQ.NM.bless||[])[3]||'世界の加護'}」を +5 で。<br>持っていれば +5 強くなる`},ic:()=>META.eqIc({s:'bless',r:3}),c:200,lim:['l',1],ok:()=>!!EQ.NM.bless&&!eqSt('bless').max,why:'最大まで強化ずみ',
     give(){return eqRes('bless',5)}},
-  {id:'ch',sec:0,n:'キャラ解放',d:'まだ仲間になっていないキャラを、1人えらんで解放',ic:()=>{const k=locked()[0]||'mahjong';return PIC('mo_'+k+'_idle',CHARS[k]&&CHARS[k].img)},chain:1,c:300,lim:['l',4],pick:'ch',ok:()=>locked().length>0,why:'もう全員 解放ずみ',
-    give(k){if(!CHARS[k]||!META.locked(k))return null;LS.set('k52_ch_'+k,'1');return{t:`${CHARS[k].n}（${CHARS[k].t}）を解放！`,img:PIC('mo_'+k+'_idle',CHARS[k].img),sub:'冒険でえらべるようになった'}}},
+  {id:'ch',sec:0,n:'キャラ解放',d:'まだ仲間になっていないキャラを、1人えらんで解放',ic:()=>{const k=locked()[0]||'mahjong';return PIC(CHR.mo(k,'idle'),CHARS[k]&&CHARS[k].img)},chain:1,c:300,lim:['l',4],pick:'ch',ok:()=>locked().length>0,why:'もう全員 解放ずみ',
+    give(k){if(!CHARS[k]||!META.locked(k))return null;LS.set('k52_ch_'+k,'1');return{t:`${CHARS[k].n}（${CHARS[k].t}）を解放！`,img:PIC(CHR.mo(k,'idle'),CHARS[k].img),sub:'冒険でえらべるようになった'}}},
   ...[['t1',40],['t2',100],['t3',100],['t4',400]].map(([id,c])=>({id,sec:1,tl:1,n:'称号「'+TL[id]+'」',d:'ランキングで、名前の横に出る称号',ic:ICN.title,c,lim:['l',1],
     give(){const o=XS.get();o.t=id;SV('k52_rkx',o);return{t:`称号「${TL[id]}」`,img:ICN.title(),sub:'ランキングで名前の横に出る（いま つけた）'}}})),
   {id:'tix',sec:2,n:'召喚札 ×5',d:'ガチャ1回に1まい使える',ic:()=>PIC('ic_ticket','it_buff'),c:15,lim:['m',3],give(){HUB.add({ticket:5});return{t:'召喚札 ×5'}}},
@@ -185,7 +185,7 @@ const EX={
       d=>{d.querySelector('[data-a=ok]').onclick=()=>{if(!can)return;META.sfx();d.remove();if(x.pick)this.pick(x);else this.buy(x)}})},
   pick(x){let body='';
     if(x.pick==='eq')body=EQS.map(s=>{const t=eqSt(s);return `<button class="ex-pi" data-v="${s}"${t.max?' disabled':''}><img src="${META.eqIc({s,r:3})}" alt=""><b>${EQ.NM[s][3]}</b><small>${t.max?'最大まで強化ずみ':t.own?`持っている → +${Math.min(EQ.MAXLV,t.lv+5)}`:'新しく手に入る（+5）'}</small></button>`}).join('');
-    else body=locked().map(k=>`<button class="ex-pi" data-v="${k}" style="--c:${CHARS[k].col}"><img src="${PIC('mo_'+k+'_idle',CHARS[k].img)}" alt=""><b>${CHARS[k].n}</b><small>${CHARS[k].t}</small></button>`).join('');
+    else body=locked().map(k=>`<button class="ex-pi" data-v="${k}" style="--c:${CHARS[k].col}"><img src="${PIC(CHR.mo(k,'idle'),CHARS[k].img)}" alt=""><b>${CHARS[k].n}</b><small>${CHARS[k].t}</small></button>`).join('');
     META.pop(`<div class="m-t">${x.pick==='eq'?'SSR装備をえらぶ':'解放するキャラをえらぶ'}</div><div class="m-note2">えらぶと、すぐ交換する（${GLN} ${N(x.c)}）</div><div class="ex-pk">${body}</div>`,
       d=>d.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{if(b.disabled)return;META.sfx();d.remove();this.buy(x,b.dataset.v)}))},
   buy(x,arg){if(XS.left(x)<1||GL.n()<x.c||(x.ok&&!x.ok())){HUB.toast('交換できない');return}

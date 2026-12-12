@@ -28,7 +28,7 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <h1>ディメンション・ラビリンス　自動テスト</h1>
-<p>ゲームを下の画面で自動で動かして、ガチャの確率・クリスタルの減り方・二重受け取り・古いセーブ・5人のバトル・ステラの逆位置・ツキのこいこい・運営設定（ops.json）を確かめる。</p>
+<p>ゲームを下の画面で自動で動かして、ガチャの確率・クリスタルの減り方・二重受け取り・古いセーブ・5人のバトル・ステラの逆位置・ツキのこいこい・キャラの選択と仲間の能力・運営設定（ops.json）を確かめる。</p>
 <p>テスト用のサーバー（JP97）だけを使う。持ち主のセーブには さわらない（さいごに確かめる）。2〜3分かかる。このページを開いたまま、前に出しておいてね。</p>
 <div id="bar"><button id="go" disabled>もう一度テストする</button><span id="sum">準備中…</span></div>
 <ol id="out"></ol>
@@ -237,6 +237,58 @@ async function run(){
     const m=S.hand.find(c=>c.s===4);if(!m)return[false,'大アルカナが手札にない'];m.rv=0;selectCards([m]);const pl=()=>D().querySelector('#ability .pill');pl().click();await sleep(150);const f1=m.rv===1&&S.flip===0;pl().click();await sleep(150);const f2=m.rv===1;
     const hp0=S.hp;E('S.block=9999');selectCards([m]);D().getElementById('playBtn').click();await idle();
     await fightEnd();const e=errs(tb);return[rate>.28&&rate<.39&&fx&&f1&&f2&&!e.length&&!E('META.inRun'),`逆位置 ${(rate*100).toFixed(1)}%・効果 ${fx?'○':'✕'}・入れかえ ${f1?'○':'✕'}・2回目は入れかわらない ${f2?'○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
+  await home();
+
+  /* ---------------------------------------------------------------- キャラの選択・仲間の能力（2026-12-12・meta/roster.js） */
+  head('キャラの選択・仲間の能力');
+  const C=()=>W.CHR,MAINS={trump:'A2',mahjong:'H22',tarot:'S29',colors:'C4',hana:'T1'};
+  await T('はじめは主役（A2・H22・S29・C4・T1、固有能力あり）。はじめの姿と主役はいつでも使える',async()=>{await home();Object.keys(MAINS).forEach(k=>lsd('k52_v_'+k));lsd('k52_vo');
+    const ks=Object.keys(MAINS),cur=ks.map(k=>C().cur(k).id),own=ks.map(k=>C().ownedOf(k).map(c=>c.id).join('+')),n=ks.map(k=>C().list(k).length);
+    const ok=ks.every((k,i)=>cur[i]===MAINS[k]&&C().sig(k)&&own[i]==='base+'+MAINS[k]&&E('ABIL')[k][0]===C().BASE[k].abil[0])&&n.join()==='6,6,5,4,5'&&E('CHARS').tarot.n==='ステラ';
+    return[ok,`えらばれている ${cur.join('・')}・使える ${own.join('・')}・人数 ${n.join('/')}`]});
+  await T('えらぶ：キャラ紹介で押すと すぐ変わる・読みなおしても そのまま・持っていない仲間は えらべない',async()=>{await home();E("META.world='mahjong';META.go('world')");await sleep(500);
+    const b=D().querySelector('#m-world .vs-c[data-id=base]');if(!b)return[false,'キャラのえらびが出ない'];b.click();await sleep(300);
+    const a1=lsg('k52_v_mahjong')==='base'&&C().cur('mahjong').id==='base'&&!!D().querySelector('#m-world .vs-c.on[data-id=base]')&&D().querySelector('#m-world .m-name').textContent==='ハク';
+    const lock=D().querySelector('#m-world .vs-c.lock'),lt=(lock&&lock.textContent||'').trim();const no=C().set('mahjong','H17');
+    await reload();const a2=C().cur('mahjong').id==='base'&&E('CHARS').mahjong.img==='ch_haku'&&C().sig('mahjong');
+    C().own('H17');const yes=C().set('mahjong','H17');const a3=C().cur('mahjong').id==='H17'&&!C().sig('mahjong')&&E('ABIL').mahjong[0]==='剛拳'&&E('CHARS').mahjong.n==='ゴウ';
+    C().set('mahjong','H22');C().own('H17',false);
+    return[a1&&/専用召喚で出る/.test(lt)&&!no&&a2&&yes&&a3,`押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}・仲間 ${a3?'○':'✕'}`]});
+  await T('ホームの「キャラ変更」：押すと えらぶ画面 → えらぶと閉じて変わる',async()=>{await home();const b=D().querySelector('#m-home .m-sl[data-k=trump] .vs-hb');if(!b)return[false,'ボタンがない'];b.click();await sleep(300);
+    const m=D().querySelector('.m-modal.vs-pop'),n=m?m.querySelectorAll('.vs-c').length:0;const x=m&&m.querySelector('.vs-c[data-id=base]');x&&x.click();await sleep(400);
+    const ok=C().cur('trump').id==='base'&&!D().querySelector('.m-modal.vs-pop')&&E('CHARS').trump.n==='エース';C().set('trump','A2');closeMods();return[n===6&&ok,`キャラ ${n}人・えらんで閉じる ${ok?'○':'✕'}`]});
+  await T('絵がない仲間：自分のポーズ → 自分の idle → テーマの絵。待機アニメがなければ止め絵',()=>{const ab=E('ART').all.bg,AI=W.__AIBG||{},BG=E('BGPIC'),save={};
+    Object.keys(ab).concat(Object.keys(AI),Object.keys(BG)).filter(k=>/^mo_A21_/.test(k)).forEach(k=>{save[k]=[ab[k],AI[k],BG[k]];delete ab[k];delete AI[k];delete BG[k]});C().own('A21');C().set('trump','A21');
+    try{const m=p=>C().mo('trump',p),r=[];
+      r.push(m('cast')==='mo_trump_cast'&&E('CHARS').trump.img==='ch_ace'&&E('CHARS').trump.n==='ノワール');
+      const im=ab.mo_trump_idle||{};ab.mo_A21_idle=im;r.push(m('cast')==='mo_A21_idle'&&m('l0')===null&&E('CHARS').trump.img==='mo_A21_idle');
+      ab.mo_A21_cast=im;ab.mo_A21_l0=im;ab.mo_A21_l1=im;r.push(m('cast')==='mo_A21_cast'&&m('slash')==='mo_A21_idle'&&m('l1')==='mo_A21_l1'&&m('l2')===null);
+      C().set('trump','base');r.push(m('cast')==='mo_trump_cast'&&E('CHARS').trump.img==='ch_ace');
+      return[r.every(Boolean),`絵なし ${r[0]?'○':'✕'}・idleだけ ${r[1]?'○':'✕'}・ポーズとアニメ ${r[2]?'○':'✕'}・はじめの姿 ${r[3]?'○':'✕'}`]}
+    finally{['mo_A21_idle','mo_A21_cast','mo_A21_l0','mo_A21_l1'].forEach(k=>delete ab[k]);for(const k in save){const[a,b,c]=save[k];if(a)ab[k]=a;if(b)AI[k]=b;if(c)BG[k]=c}C().set('trump','A2');C().own('A21',false)}});
+  /* 仲間ぜんいんの能力を、本当のバトルの中で呼んでみる（予想ダメージ・能力の表示・攻撃のあと・受けたとき・ターンのはじめ…）。そのあと仲間で1回 攻撃する */
+  const hooks=async k=>{const S=E('S'),out=[];for(const c of C().R[k]){if(c.kind!=='gacha')continue;C().own(c.id);lss('k52_v_'+k,c.id);
+      C().on('start');S.turnNo=(S.turnNo||1)+1;C().on('turn');E('render()');
+      for(const s of E('combos')(S.hand.slice(0,5))){const ev=E('evaluate')(s);if(ev)E('finalDamage')(ev,1)}
+      const ev=E('evaluate')(S.hand.slice(0,2));C().on('hurt',6,4);C().hurtV(10);C().koiKeep(2);C().glow(S.hand[0]);C().wild(S.hand);
+      await C().onA('after',ev,10,S.hand.slice(0,2));await C().onA('koiA',ev);await C().onA('turnA');E('render()');C().on('end');out.push(c.n)}
+    return out};
+  for(const k of Object.keys(MAINS))await T(`${E('CHARS')[k].t}の仲間：能力がエラーを出さない・仲間で攻撃できる`,async()=>{const tb=Date.now();await fightStart(k);const names=await hooks(k);
+      const y=pickYaku()||[E('S').hand[0]];selectCards(y);E('S.block=9999');const h0=E('S.enemy.curhp');D().getElementById('playBtn').click();await idle();const hit=E('S.enemy.curhp')<h0;
+      lss('k52_v_'+k,MAINS[k]);await fightEnd();lsd('k52_vo');const e=errs(tb);return[names.length&&hit&&!e.length&&!E('META.inRun'),`${names.join('・')}・攻撃 ${hit?'○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
+  await T('イブキ：鬼気100で「鬼神イブキ」に変身（ダメージ×3・受けるダメージ半分・毎ターン再生8）→ 3ターンでもどる',async()=>{const tb=Date.now();await fightStart('hana');C().own('T23');lss('k52_v_hana','T23');C().on('start');const S=E('S');
+    S.oni=100;await C().onA('turnA');const a=S.oniT===3&&S.oni===0&&E('CHARS').hana.n==='鬼神イブキ'&&E('LINES').hana.atk.includes('百鬼夜行だ！');
+    const ev=E('evaluate')([S.hand[0]]),fd=E('finalDamage')(ev,1);S.oniT=0;const fd0=E('finalDamage')(ev,1);S.oniT=3;const b=Math.abs(fd.d-fd0.d*3)<=3&&fd.notes.includes('鬼神 ×3');
+    const c=C().hurtV(40)===20;S.maxhp=Math.max(S.maxhp,300);S.hp=100;await C().onA('turnA');const d=S.oniT===2&&S.hp===108;await C().onA('turnA');await C().onA('turnA');const f=S.oniT===0&&E('CHARS').hana.n==='イブキ'&&C().hurtV(40)===40;
+    S.oni=0;C().on('after',ev,50);C().on('koiA',ev);C().on('hurt',20,0);const g=S.oni===25+15+30;
+    lss('k52_v_hana','T1');C().own('T23',false);await fightEnd();const e=errs(tb);
+    return[a&&b&&c&&d&&f&&g&&!e.length,`変身 ${a?'○':'✕'}・×3 ${b?'○':'✕'}（${fd0.d}→${fd.d}）・半分 ${c?'○':'✕'}・再生 ${d?'○':'✕'}・もどる ${f?'○':'✕'}・鬼気のたまり方 ${g?'○':'✕'}（${S.oni}）${e.length?'・エラー：'+errTxt(e):''}`]});
+  await T('専用召喚：SSRの半分で まだいない仲間が出る（かぶらない・そのテーマだけ）・ぜんぶそろうと出ない',async()=>{await home();const G=W.GACHA;lsd('k52_vo');G.chK='trump';let all=[];
+    for(let i=0;i<6&&C().lockedOf('trump').length;i++)all=all.concat(G.pullX('ch',10,{ssr:true}));
+    const got=all.filter(x=>x.chr).map(x=>x.chr),ci=all.filter(x=>x.ci).length,after=G.pullX('ch',10,{ssr:true});
+    G.resPop(all.slice(0,10));await sleep(300);const m=[...mods()].pop(),nc=m?m.querySelectorAll('.g-card.chr').length:0,nt=!!(m&&/新しい仲間/.test(m.innerText));closeMods();
+    const ok=got.length===4&&new Set(got).size===4&&got.every(id=>C().byId(id).k==='trump')&&C().lockedOf('trump').length===0&&!after.some(x=>x.chr)&&ci>0&&nc===all.slice(0,10).filter(x=>x.chr).length&&(nc===0||nt)&&/新しい仲間/.test(G.T.find(t=>t.id==='ch').sub);
+    lsd('k52_vo');return[ok,`仲間 ${got.join('・')}（${all.length}回中）・専用の札の力 ${ci}・そろったあと ${after.filter(x=>x.chr).length}人・結果画面 ${nc}人`]});
   await home();
 
   /* ---------------------------------------------------------------- 運営設定 */

@@ -158,10 +158,12 @@ function stopAll() { jobs.slice().forEach(end); dirty = true; kick(); }
 /* ---------------- カットイン ---------------- */
 // 文字：cutins.js の書体リスト（Yu Mincho / Hiragino … / Noto Serif JP / Noto Sans JP）のうち、
 // Windows・iPhone は端末の明朝・ゴシック、Android などは Google Fonts の Noto を使う（使う文字だけの小さなサブセット）
-const TXT = [...new Set([ROYAL, ...Object.values(SPECIAL), ...Object.values(YAKU)].map(s => s.title + s.sub).join('') + '奥義役満')].join('');
+// キャラの仲間（meta/roster.js）の必殺の文字も入れるので、はじめて使うときに作る（このファイルは roster.js より先に読み込まれる）
+const txtAll = () => { let ex = ''; try { ex = window.CHR && CHR.allText ? CHR.allText() : ''; } catch (e) {} return [...new Set([ROYAL, ...Object.values(SPECIAL), ...Object.values(YAKU)].map(s => s.title + s.sub).join('') + '奥義役満' + ex)].join(''); };
 let fontP = null;
 function fonts() {
   if (fontP) return fontP;
+  const TXT = txtAll();
   fontP = new Promise(res => {
     if (!document.fonts || !document.head) { res(); return; }
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'fxFontCSS';
@@ -245,6 +247,7 @@ function playerSize(el) { const z = gz(); if (!el) return 160 * z; const r = el.
 function enemySize(el) { return Math.max(200 * gz(), el.getBoundingClientRect().width * 1.3); }
 function charTheme(ev) {
   const k = sys();
+  try { const t = window.CHR && CHR.atkTheme && CHR.atkTheme(ev); if (t) return t; } catch (e) {}
   if (k === 'mahjong') return 'fire';
   if (k === 'tarot') return 'cosmic';
   if (k === 'colors') { const sc = ev && ev.scoring || [], c = sc[sc.length - 1]; return ['water', 'fire', 'thunder', 'nature', 'cosmic'][c ? c.s : 4] || 'cosmic'; }
@@ -259,6 +262,8 @@ function attack(ev, dmg) {
   const th = sys() === 'mahjong' && YAKU[ev.key] ? YAKU[ev.key].theme : charTheme(ev), lv = Math.max(0, Math.min(7, ev.lv | 0));
   let [id, k] = LVFX[lv];
   if (sys() === 'hana' && lv <= 3) id = 'sakura_slash';
+  // キャラごとの攻撃（meta/roster.js：弱い役のときだけ、そのキャラらしいエフェクトにかえる）
+  try { const a = window.CHR && CHR.atkFx && CHR.atkFx(ev, lv); if (a) id = a; } catch (e) {}
   if (Array.isArray(id)) id.forEach((x, i) => play(x, { at: sp, size: S0 * k * (i ? 1.1 : 1), theme: th, delay: i * 60 }));
   else play(id, { at: sp, size: S0 * k, theme: th });
   [...new Set(ev.atts || [])].forEach((a, i) => { const m = ELFX[a]; if (m) play(m[0], { at: sp, size: S0 * .8, theme: m[1], delay: 120 * (i + 1) }); });
@@ -502,7 +507,7 @@ function prewarm() {
   if (!on()) return;
   let C = null; try { C = CHARS[k]; } catch (e) {}
   if (C && SPECIAL[k] && pic(C.img)) list.push([SPECIAL[k], C.img]);
-  if (k === 'trump') { const pk = pic('ace_cut') ? 'ace_cut' : 'ch_ace'; if (pic(pk)) list.push([ROYAL, pk]); }
+  if (k === 'trump') { let pk = pic('ace_cut') ? 'ace_cut' : 'ch_ace'; try { if (window.CHR) { if (!CHR.sig('trump')) pk = ''; else pk = CHR.royalPic(); } } catch (e) {} if (pk && pic(pk)) list.push([ROYAL, pk]); }
   if (!list.length) return;
   fonts();
   const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1200 }) : f => setTimeout(f, 300);
@@ -521,5 +526,5 @@ function prewarm() {
 function set(v) { ls.set(LSK, v ? '1' : '0'); if (!v) stopAll(); }
 
 window.GFX = { on, set, play, cutin, stopAll, prewarm, attack, royalSlash, enemyHit, player, status, special, yakuman, yakumanStill,
-  tables: { ELFX, ELTH, LVFX, ATKFX, STFX, SPECIAL, ROYAL, YAKU } };
+  tables: { ELFX, ELTH, LVFX, ATKFX, STFX, SPECIAL, ROYAL, YAKU, FACE } };
 })();

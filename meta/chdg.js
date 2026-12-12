@@ -271,7 +271,7 @@ META.r_chdg=function(){ensure();artCSS();const p=document.getElementById('m-chdg
 <div class="cd-sc">
 <div class="cd-wh" style="--c:${C.col}"><div><b>${W.dn}</b><small>${C.n}（${C.t}）の専用ダンジョン</small></div><span>${lk?'未解放':`戦力 <b>${N(pw)}</b>`}</span></div>
 ${this.inRun?'<div class="dg-busy">冒険中：いまの冒険を終えると挑める</div>':''}
-${lk?`<div class="cd-lock"><span class="cd-lkp"><img src="${PIC('mo_'+k+'_idle',C.img)}" alt="">${ch?`<img class="cd-chain" src="${ch}" alt="">`:''}</span><b>キャラを解放すると挑戦できる</b><button class="m-buy s" data-a="buy">解放する</button></div>`:''}
+${lk?`<div class="cd-lock"><span class="cd-lkp"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt="">${ch?`<img class="cd-chain" src="${ch}" alt="">`:''}</span><b>キャラを解放すると挑戦できる</b><button class="m-buy s" data-a="buy">解放する</button></div>`:''}
 <div class="cd-list${lk?' lk':''}">${rows}</div>
 ${lk?'':`<div class="cd-today">今日の再挑戦　あと <b>${left}/${AGAIN}</b> 回</div>`}
 <div class="m-note2 cd-rule">・ボスは ①→⑤ の順。前のボスを倒すと、次に挑める<br>・そのキャラだけで、最初の札だけで戦う（装備・育成・遺物は効く）<br>・はじめて倒すと初回報酬。⑤は称号つき<br>・倒したボスにまた勝つと、小さな報酬（キャラごとに1日${AGAIN}回まで。負けたら回数は減らない）<br>・ミッションでも報酬がもらえる</div>

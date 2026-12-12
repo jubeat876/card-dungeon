@@ -46,7 +46,7 @@ function secNoads(){const it=META.PAY.find(x=>x.id==='noads');if(!it)return '';c
 /* ---- キャラクター購入 ---- */
 function secChars(){const ks=Object.keys(CHARS).filter(k=>k!=='trump');
   return head('キャラクター','ch')+`<div class="s2-chars">${ks.map(k=>{const C=CHARS[k],own=!META.locked(k),it=META.PAY.find(x=>x.id==='ch_'+k);if(!it)return '';
-    return `<div class="s2-card s2-chc${own?' own':''}" data-pay="ch_${k}" style="--c:${C.col}"><img src="${PIC('mo_'+k+'_idle',C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'gold','','',own?'解放ずみ':'¥'+N(it.yen),own)}</div>`}).join('')}</div>`}
+    return `<div class="s2-card s2-chc${own?' own':''}" data-pay="ch_${k}" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'gold','','',own?'解放ずみ':'¥'+N(it.yen),own)}</div>`}).join('')}</div>`}
 
 /* ---- ガチャ（4種を全部ならべる） ---- */
 function gBlock(T){const id=T.id,m=HUB.mat(),cr=META.cr(),pi=G.pity(id),ssr=G.ssrN(),vl=G.vidLeft(id);

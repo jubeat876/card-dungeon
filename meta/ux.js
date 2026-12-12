@@ -103,15 +103,15 @@ const TAP={
     for(let i=0;i<8;i++){const a=this.rad(i,8,.8),r=30+Math.random()*30,s=9+Math.random()*6;
       const d=this.el('',{width:s+'px',height:(s*.72)+'px',borderRadius:'100% 0 100% 0',background:'linear-gradient(135deg,#fff0f5,#ff9cc0 60%,#ff6fa0)',boxShadow:'0 0 4px rgba(255,150,190,.8)'});
       this.go(d,x,y,Math.cos(a)*r,Math.sin(a)*r+26,{r0:Math.random()*180,r1:Math.random()*540-270,s0:.5,s1:.9,dur:900,ease:'cubic-bezier(.25,.6,.45,1)'})}},
-  spawn(x,y){if(!fxOn()||reduce())return;const k=this.ck();(this[k]||this.trump).call(this,x,y)}
+  spawn(x,y){if(!fxOn()||reduce())return;const k=this.ck();let f=null;try{f=window.CHR&&CHR.tap(k)}catch(e){}/* キャラごとの演出（meta/roster.js が TAPFX に足す） */(this[f]||this[k]||this.trump).call(this,x,y)}
 };
 window.TAPFX=TAP;
 addEventListener('pointerdown',e=>{if(e.button>0)return;UX.tap={x:e.clientX,y:e.clientY,t:performance.now()};try{TAP.spawn(e.clientX,e.clientY)}catch(x){}},true);
 
 /* =================================================================== タイトル：ゲームの5人を並べる */
 const ORD=['tarot','mahjong','trump','colors','hana'];
-UX.lineup=function(){const t=document.getElementById('m-title');if(!t||t.querySelector('.ux-tl'))return;const ks=ORD.filter(k=>typeof CHARS!=='undefined'&&CHARS[k]);if(!ks.length)return;
-  t.insertAdjacentHTML('afterbegin',`<div class="ux-tl">${IMG('title_logo')?`<img class="ux-logo" src="${IMG('title_logo')}" alt="ディメンション・ラビリンス">`:''}<div class="ux-line">${ks.map((k,i)=>`<div class="ux-ch c${i}" style="--c:${CHARS[k].col}"><i></i><img src="${PIC('mo_'+k+'_idle',CHARS[k].img)}" alt="${CHARS[k].n}"></div>`).join('')}</div></div>`)};
+UX.lineup=function(){const t=document.getElementById('m-title');if(!t)return;{const o=t.querySelector('.ux-tl');if(o)o.remove()}/* えらんだキャラが変わっていたら並べなおす */const ks=ORD.filter(k=>typeof CHARS!=='undefined'&&CHARS[k]);if(!ks.length)return;
+  t.insertAdjacentHTML('afterbegin',`<div class="ux-tl">${IMG('title_logo')?`<img class="ux-logo" src="${IMG('title_logo')}" alt="ディメンション・ラビリンス">`:''}<div class="ux-line">${ks.map((k,i)=>`<div class="ux-ch c${i}" style="--c:${CHARS[k].col}"><i></i><img src="${PIC(CHR.mo(k,'idle'),CHARS[k].img)}" alt="${CHARS[k].n}"></div>`).join('')}</div></div>`)};
 {const _t=META.title;META.title=function(){const r=_t.apply(this,arguments);UX.lineup();return r}}
 {const _bg=META.bg;META.bg=function(t){_bg.apply(this,arguments);if(t==='title'&&IMG('home_bg')&&document.querySelector('#m-title .ux-tl')){const b=this.el().querySelector('.m-bg');b.style.backgroundImage=`url(${IMG('home_bg')})`}}}
 {const m=document.getElementById('meta');if(m&&m.classList.contains('title')){UX.lineup();META.bg('title')}}

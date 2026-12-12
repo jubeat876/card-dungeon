@@ -51,7 +51,7 @@ const CI={
   stats(k){const o=this.of(k),t={};for(const id in o){const[s,r]=id.split('-').map(Number);if(!(s>=0&&s<4&&r>=0&&r<4))continue;const q=this.KEY[s];t[q]=(t[q]||0)+this.val(s,r,+o[id])}
     for(const q in t)t[q]=q==='sm'?Math.round(t[q]*10)/10:Math.round(t[q]);return t},
   count(k){return Object.keys(this.of(k)).length},
-  img(k){return PIC('mo_'+k+'_idle',CHARS[k].img)}
+  img(k){return PIC(CHR.mo(k,'idle'),CHARS[k].img)}
 };
 window.CHARITEM=CI;
 {const _s=HUB.stats.bind(HUB);HUB.stats=function(k){const t=_s(k),c=CI.stats(k||SYSK);for(const q in c)if(c[q])t[q]=Math.round(((t[q]||0)+c[q])*10)/10;return t}}
@@ -63,13 +63,16 @@ const ctxK=()=>{try{if(META.inRun||(S&&S.mode))return SYSK}catch(e){}return META
 const DUP=[2,5,15,40];
 function getItem(s,r,extra){if(EQ.inv().some(x=>x.s===s&&x.r===r)){HUB.add({stone:DUP[r]});return Object.assign({s,r,dup:DUP[r]},extra||{})}return Object.assign({},EQ.add(s,r),extra||{})}
 function getCI(k,s,r){if(CI.has(k,s,r)){HUB.add({stone:DUP[r]});return{ci:k,s,r,dup:DUP[r]}}CI.set(k,s,r,0);return{ci:k,s,r}}
-function view(x){if(x.ci)return{img:CI.img(x.ci),r:x.r,name:CI.name(x.ci,x.s,x.r),badge:CI.suit(x.ci,x.s),dup:x.dup,sub:CHARS[x.ci].n+'専用　'+CI.desc(x.ci,x.s,x.r,0)};
+/* 新しい仲間（専用召喚の SSR の半分。まだ仲間になっていないキャラだけ：meta/roster.js） */
+function getChr(k){const c=window.CHR&&CHR.give(k);return c?{chr:c.id,ck:k,r:3}:null}
+function view(x){if(x.chr){const c=CHR.byId(x.chr);return{img:CHR.portraitSrc(c),r:3,name:c.n,badge:'仲間',chr:1,sub:`新しい仲間！ ${CHARS[x.ck].t}の札使い「${c.n}」。能力「${c.ab.n}」${c.ab.d}`}}
+  if(x.ci)return{img:CI.img(x.ci),r:x.r,name:CI.name(x.ci,x.s,x.r),badge:CI.suit(x.ci,x.s),dup:x.dup,sub:CHARS[x.ci].n+'専用　'+CI.desc(x.ci,x.s,x.r,0)};
   return{img:META.eqIc(x),r:x.r,name:EQ.NM[x.s][x.r],dup:x.dup,up:x.up,sub:EQ.sname(x.s)+'　'+EQ.fmt(EQ.st(x))}}
 
 /* =================================================================== ガチャ */
 const G={
-  ONE:150,TEN:1500,W:[55,30,12,3],VID:4,PITY:{sr:10,ssr:50},AD:5,
-  T:[{id:'eq',n:'装備召喚',t:'装備',sub:'武器・頭・体・手袋・靴・指輪・デッキ'},{id:'pet',n:'ペット召喚',t:'ペット',sub:'いっしょに戦う相棒'},{id:'bless',n:'加護召喚',t:'加護',sub:'星・月・太陽・世界の加護'},{id:'ch',n:'専用召喚',t:'専用',sub:'キャラだけの札の力'}],
+  ONE:150,TEN:1500,W:[55,30,12,3],VID:4,PITY:{sr:10,ssr:50},AD:5,CHR_P:.5,/* 専用召喚の SSR のうち、新しい仲間になる割合（まだ仲間になっていないキャラがいるときだけ） */
+  T:[{id:'eq',n:'装備召喚',t:'装備',sub:'武器・頭・体・手袋・靴・指輪・デッキ'},{id:'pet',n:'ペット召喚',t:'ペット',sub:'いっしょに戦う相棒'},{id:'bless',n:'加護召喚',t:'加護',sub:'星・月・太陽・世界の加護'},{id:'ch',n:'専用召喚',t:'専用',sub:'キャラだけの札の力・SSRで新しい仲間'}],
   tab:'eq',chK:null,
   st(){const o=J('k52_g2',{})||{};o.p=o.p&&typeof o.p==='object'?o.p:{};o.vid=o.vid&&typeof o.vid==='object'?o.vid:{};if(o.d!==META.today()){o.d=META.today();o.vid={}}o.ssr=Math.max(0,+o.ssr||0);return o},
   save(o){SV('k52_g2',o)},
@@ -89,7 +92,7 @@ const G={
       out.push(getItem(s,r,{up:isUp}))}
     SV('k52_gacha',g);return out},
   pullX(id,n,o){o=o||{};const s0=this.st(),p=s0.p[id]=Object.assign({sr:0,ssr:0},s0.p[id]),out=[],k=id==='ch'?this.ck():null;
-    const one=r=>id==='ch'?getCI(k,Math.random()*4|0,r):getItem(id,r);
+    const one=r=>id==='ch'?(r===3&&window.CHR&&CHR.lockedOf(k).length&&Math.random()<this.CHR_P&&getChr(k))||getCI(k,Math.random()*4|0,r):getItem(id,r);
     for(let i=0;i<n;i++){if(o.ssr){out.push(one(3));continue}
       p.sr++;p.ssr++;let r=EQ.roll(this.W);
       if(r<2&&(p.sr>=this.PITY.sr||(n>=10&&i===n-1&&!out.some(x=>x.r>=2))))r=2;
@@ -103,8 +106,8 @@ const G={
   show(out){const best=Math.max(...out.map(x=>x.r)),d=document.createElement('div');d.className='g-fx q'+best;d.innerHTML=`<img src="${PIC('gacha_orb','cr_3')}" alt="">`;META.el().appendChild(d);snd('combo',best*2+3);
     fx('summon_gate',d.querySelector('img'),{size:420});setTimeout(()=>{d.remove();this.resPop(out)},1500)},
   resPop(out){const vs=out.map(view),dup=vs.reduce((a,v)=>a+(v.dup||0),0);snd('upgrade');
-    META.pop(`<div class="m-t">${out.length>1?'10連 召喚結果':'召喚結果'}</div><div class="g-res${vs.length>1?' many':''}">${vs.map((v,i)=>`<div class="g-card q${v.r}${v.up?' up':''}${v.dup?' dup':''}" style="animation-delay:${i*.12}s"><img src="${v.img}" alt="">${v.badge?`<span class="g2-bd">${v.badge}</span>`:''}<i>${RN[v.r]}</i>${v.up?'<u>UP</u>':''}<b>${v.name}</b>${v.dup?`<s>強化石+${v.dup}</s>`:''}</div>`).join('')}</div>
-${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので、強化石になった':vs[0].sub}</div>`:''}${dup&&vs.length>1?`<div class="m-note2">かぶり → 強化石 +${dup}</div>`:''}<div class="m-note2">${out.some(x=>x.ci)?'専用の札の力は、持っているだけで効く（「装備」の「専用」で強化）':'「装備」タブで付けられる'}</div>`);
+    META.pop(`<div class="m-t">${out.length>1?'10連 召喚結果':'召喚結果'}</div><div class="g-res${vs.length>1?' many':''}">${vs.map((v,i)=>`<div class="g-card q${v.r}${v.up?' up':''}${v.dup?' dup':''}${v.chr?' chr':''}" style="animation-delay:${i*.12}s"><img src="${v.img}" alt="">${v.badge?`<span class="g2-bd">${v.badge}</span>`:''}<i>${RN[v.r]}</i>${v.up?'<u>UP</u>':''}<b>${v.name}</b>${v.dup?`<s>強化石+${v.dup}</s>`:''}</div>`).join('')}</div>
+${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので、強化石になった':vs[0].sub}</div>`:''}${dup&&vs.length>1?`<div class="m-note2">かぶり → 強化石 +${dup}</div>`:''}${out.some(x=>x.chr)?`<div class="m-note2 g2-newc">新しい仲間！ ホームの「キャラ変更」か「キャラ紹介」でえらべる</div>`:''}${out.some(x=>x.ci)?'<div class="m-note2">専用の札の力は、持っているだけで効く（「装備」の「専用」で強化）</div>':out.some(x=>x.chr)?'':'<div class="m-note2">「装備」タブで付けられる</div>'}`);
     if(out.some(x=>x.r>=3))setTimeout(()=>fx('light_rain',document.querySelector('#meta .m-modal:last-child .g-res'),{size:340,theme:'holy'}),150)},
   /* ---- 動画（テスト：本番は広告SDKの動画） ---- */
   video(id){if(this.vidLeft(id)<1){HUB.toast('今日の動画は見おわった（0時に回復）');return}
@@ -134,7 +137,7 @@ ${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので�
     if(id==='eq')return `<img src="${bg}" alt="">`;
     if(id==='pet')return `<div class="g2-bn" style="background-image:url(${bg})"><div class="g2-row">${[0,1,2,3].map(r=>`<img class="q${r}" src="${IMG('eq_pet_'+r)}" alt="">`).join('')}</div></div>`;
     if(id==='bless')return `<div class="g2-bn" style="background-image:url(${bg})"><div class="g2-row fan">${[0,1,2,3].map(r=>`<img src="${IMG(EQ.img({s:'bless',r}))}" alt="">`).join('')}</div></div>`;
-    const k=this.ck();return `<div class="g2-bn" style="background-image:url(${PIC('w_'+k,'home_bg')})"><img class="g2-hero" src="${PIC('mo_'+k+'_cast','mo_'+k+'_idle',CHARS[k].img)}" alt=""></div>`},
+    const k=this.ck();return `<div class="g2-bn" style="background-image:url(${PIC('w_'+k,'home_bg')})"><img class="g2-hero" src="${PIC(CHR.mo(k,'cast'),CHR.mo(k,'idle'),CHARS[k].img)}" alt=""></div>`},
   chGrid(k){let h=`<div class="g2-cig">`;for(let s=0;s<4;s++)for(let r=0;r<4;r++){const lv=CI.lv(k,s,r);h+=`<button class="g2-ci q${r}${lv<0?' no':''}" data-s="${s}" data-r="${r}"><b>${CI.suit(k,s)}</b><i>${RN[r]}</i>${lv>0?`<em>+${lv}</em>`:''}</button>`}return h+'</div>'},
   ciPop(k,s,r){const lv=CI.lv(k,s,r);if(lv<0){META.pop(`<div class="m-t">${CI.name(k,s,r)}</div><div class="m-note2">${CHARS[k].n}専用・${RN[r]}<br>${CI.desc(k,s,r,0)}<br><br>まだ持っていない（専用召喚で出る）</div>`);return}
     const mx=lv>=10,c=HUB.upCost({r,lv}),ok=HUB.has(c);
@@ -166,7 +169,7 @@ HUB.sGacha=function(w){const id=G.tab,T=G.T.find(x=>x.id===id)||G.T[0],m=HUB.mat
   const btn=n=>{const tk=m.ticket>=n,c=n>1?G.TEN:G.ONE;return `<button class="m-buy g-b${n>1?' ten':''}" data-n="${n}"${tk||cr>=c?'':' disabled'}><small>${n>1?'10連・SR以上1つ確定':'1回'}</small><span><img src="${tk?ICN.ticket():ICN.cr()}" alt="">${tk?'×'+n:N(c)}</span></button>`};
   let top='';
   if(id==='eq'){const up=HUB.upSlots(),se=HUB.season(),dd=se.left>=864e5?Math.ceil(se.left/864e5)+'日':Math.max(1,Math.ceil(se.left/3.6e6))+'時間';top=`<div class="sh-up"><div class="hb-h">今シーズンのUP装備<small>更新まで ${dd}</small></div><div class="sh-ups">${up.map(s=>`<div class="sh-u q3"><img src="${IMG('eq_'+s+'_3')}" alt=""><i>UP</i><span>${EQ.NM[s][3]}</span></div>`).join('')}</div></div>`}
-  if(id==='ch'){const k=G.ck(),C=CHARS[k],n=Object.keys(CHARS).filter(x=>!META.locked(x)).length;top=`<div class="g2-chsel" style="--c:${C.col}"><button data-c="-1"${n>1?'':' disabled'}>‹</button><img src="${CI.img(k)}" alt=""><b>${C.n}</b><i>${C.t}・${CI.count(k)}/16</i><button data-c="1"${n>1?'':' disabled'}>›</button></div>`}
+  if(id==='ch'){const k=G.ck(),C=CHARS[k],n=Object.keys(CHARS).filter(x=>!META.locked(x)).length;top=`<div class="g2-chsel" style="--c:${C.col}"><button data-c="-1"${n>1?'':' disabled'}>‹</button><img src="${CI.img(k)}" alt=""><b>${C.n}</b><i>${C.t}・${CI.count(k)}/16${window.CHR?`・仲間 ${CHR.ownedOf(k).length}/${CHR.list(k).length}`:''}</i><button data-c="1"${n>1?'':' disabled'}>›</button></div>`}
   const g=id==='eq'?HUB.gp():null;
   w.innerHTML=`<div class="g2-tabs">${G.T.map(x=>`<button data-g="${x.id}" class="${x.id===id?'on':''}"><img src="${G.icon(x.id)}" alt=""><span>${x.t}</span>${G.vidLeft(x.id)?`<i class="g2-vd">▶${G.vidLeft(x.id)}</i>`:''}</button>`).join('')}</div>
 ${G.saleBanner()}${top}
