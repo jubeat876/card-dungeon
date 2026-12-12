@@ -210,15 +210,19 @@ Object.assign(HUB,{
     const F=this.foes(kind,L);S.floor=Math.min(14,Math.floor(F.f));
     bgTheme=THEMES[S.floor]||THEMES[0];bgKey='bg_walk';startBg();clearCenter();
     S.order=newOrder();S.orderDone=false;S.orderReady=false;S.spCut=false;
-    await story(F.title,F.text+`\n\n${CHARS[k].n}　HP ${S.maxhp}　戦力 ${N(this.power(k))}`,['挑む'],F.list);
+    /* 2026-12-12 オーナー「敵出現しましたみたいな欄もいらない。そのまま突入」：止まる画面は出さず、題だけ流して戦闘へ */
+    try{banner(F.title,F.guard?'★ 階の主':'')}catch(e){}
     await walk(F.guard,false);
-    startBattle(F.list.length>1?F.list:F.list[0])},
+    try{await stageFade(1)}catch(e){}startBattle(F.list.length>1?F.list:F.list[0]);try{stageFade(0)}catch(e){}},
   info(){const m=S.mode,D=this.DG.find(x=>x.id===m.kind);return `${m.kind==='tower'?`塔 第${m.L}階`:`${D?D.n:''} 段${m.L}`} 山札${S.deck.length} 金${S.gold}`},
   async won(){const m=S.mode;try{BGM.stop()}catch(e){}let r,title,ch=['もどる'];
-    if(m.kind==='tower'){const o=this.tw();if(m.L>o.best){o.best=m.L;SV('k52_tower',o)}r=this.give(this.twRw(m.L),true);title=`道化師の塔　第${m.L}階 突破！`;if(this.tw().v>0)ch=['次の階へ（チケット1）','もどる']}
+    let unl='';
+    if(m.kind==='tower'){const o=this.tw(),b0=o.best;if(m.L>o.best){o.best=m.L;SV('k52_tower',o)}r=this.give(this.twRw(m.L),true);title=`道化師の塔　第${m.L}階 突破！`;if(this.tw().v>0)ch=['次の階へ（チケット1）','もどる'];
+      /* 主役の解放：塔を5階突破するごとに1人（META.UNL） */
+      const nu=Object.keys(CHARS).filter(k=>{const n=META.unlockAt(k);return n>0&&b0<n&&o.best>=n});if(nu.length){unl=`\n\n★ ${nu.map(k=>CHARS[k].n+'（'+CHARS[k].t+'）').join('・')} が使えるようになった！ ★`;setTimeout(()=>{try{rareFx()}catch(e){}},300)}}
     else{const D=this.DG.find(x=>x.id===m.kind),o=this.dg();if(m.L>(o.clr[m.kind]||0)){o.clr[m.kind]=m.L;SV('k52_dgn',o)}r=this.give(D.rw(m.L),true);title=`${D.n}　段${m.L} クリア！`}
     snd('upgrade');
-    const i=await story(title,`報酬を手に入れた！\n\n${this.rtxt(r)}`,ch);
+    const i=await story(title,`報酬を手に入れた！\n\n${this.rtxt(r)}${unl}`,ch);
     S.mode=null;META.inRun=false;hideOverlay();
     if(ch.length>1&&i===0)return this.fight('tower');
     META.show('dungeon')},
@@ -269,12 +273,12 @@ META.r_home=function(){const p=document.getElementById('m-home'),ks=Object.keys(
   const car=p.querySelector('.m-car'),sl=[...car.children],go=p.querySelector('.h-start'),aL=p.querySelector('.m-arw.l'),aR=p.querySelector('.m-arw.r');
   const idx=()=>Math.max(0,Math.min(ks.length-1,Math.round(car.scrollLeft/(car.clientWidth||1))));
   const upd=()=>{const i=idx(),k=ks[i],Lk=this.locked(k);this.homeK=k;if(!Lk)LS.set('k52_fk',k);p.querySelectorAll('.m-dots u').forEach((u,j)=>u.classList.toggle('on',j===i));sl.forEach((x,j)=>x.classList.toggle('on',j===i));
-    go.innerHTML=this.inRun?'つづきから':Lk?'¥1,100で解放':`開始 <small class="m-cost"><img src="${IMG('ic_stam')}" alt="">1</small>`;go.classList.toggle('buy',Lk&&!this.inRun);aL.style.visibility=i?'':'hidden';aR.style.visibility=i<ks.length-1?'':'hidden'};
+    go.innerHTML=this.inRun?'つづきから':Lk?`塔の第${this.unlockAt(k)}階で解放`:`開始 <small class="m-cost"><img src="${IMG('ic_stam')}" alt="">1</small>`;go.classList.toggle('buy',Lk&&!this.inRun);aL.style.visibility=i?'':'hidden';aR.style.visibility=i<ks.length-1?'':'hidden'};
   const to=(i,sm)=>{i=Math.max(0,Math.min(ks.length-1,i));car.scrollTo({left:i*car.clientWidth,behavior:sm?'smooth':'instant'});if(!sm)upd()};
   let tm;car.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(upd,70)},{passive:true});
   aL.onclick=()=>{this.sfx();to(idx()-1,1)};aR.onclick=()=>{this.sfx();to(idx()+1,1)};
   p.querySelectorAll('.m-dots u').forEach((u,j)=>u.onclick=()=>to(j,1));
-  const rattle=k=>{const x=sl[ks.indexOf(k)];x.classList.remove('rattle');void x.offsetWidth;x.classList.add('rattle');setTimeout(()=>this.confirm(this.chItem(k)),420)};
+  const rattle=k=>{const x=sl[ks.indexOf(k)];x.classList.remove('rattle');void x.offsetWidth;x.classList.add('rattle');setTimeout(()=>this.lockPop(k),420)};/* 主役は塔の5階ごとに解放（買えない） */
   const who=k=>{if(this.locked(k))return rattle(k);this.world=k;this.go('world')};
   sl.forEach(x=>x.querySelector('.m-pic').onclick=()=>{this.sfx();who(x.dataset.k)});
   go.onclick=()=>{this.sfx();if(this.inRun){this.hide();return}const k=ks[idx()];if(this.locked(k))return rattle(k);

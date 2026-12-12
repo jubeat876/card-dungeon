@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ディメンション・ラビリンス</title>
+<style>
+html,body{margin:0;height:100%;background:#07040c;overflow:hidden}
+#bg{position:fixed;inset:-48px;background:#07040c center/cover no-repeat;filter:blur(24px) brightness(.42) saturate(1.25)}
+#bg2{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 28%,rgba(0,0,0,.7))}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#f{border:0;display:block;height:100vh;height:100dvh;width:min(100vw,50vh);width:min(100vw,50dvh);background:#0b0812;box-shadow:0 0 0 2px rgba(201,162,74,.55),0 0 70px rgba(0,0,0,.85)}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="bg2"></div>
+<div id="wrap"><iframe id="f" title="ディメンション・ラビリンス" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
+<script>
+/* たて画面専用（2026-12-12 オーナー「縦画面限定で」）。
+   横長の画面（パソコンなど）では、まんなかに縦長のゲーム画面を出し、まわりはタイトル絵をぼかして敷く。
+   縦長の画面（スマホ）でここが開かれたら、ふつうの card-dungeon.html へ。 */
+(function(){
+  var q=location.search?location.search.slice(1):'';
+  if(innerWidth<=innerHeight*0.9){location.replace('card-dungeon.html'+location.search+location.hash);return}
+  var kv=['kv01','kv02','kv03','kv04','kv05','kv06'];
+  document.getElementById('bg').style.backgroundImage='url(data/kv/'+kv[Math.random()*kv.length|0]+'.webp)';
+  var f=document.getElementById('f');
+  f.src='card-dungeon.html?'+(q?q+'&':'')+'inframe=1'+location.hash;
+  f.addEventListener('load',function(){try{f.contentWindow.focus()}catch(e){}});
+})();
+</script>
+</body>
+</html>

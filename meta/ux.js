@@ -110,15 +110,18 @@ addEventListener('pointerdown',e=>{if(e.button>0)return;UX.tap={x:e.clientX,y:e.
 
 /* =================================================================== タイトル：ゲームの5人を並べる */
 const ORD=['tarot','mahjong','trump','colors','hana'];
-/* タイトルのまとめ絵は、開くたびに kv_title・kv_title2… から1枚をランダムにえらぶ（その回はずっと同じ絵） */
-UX.kvs=Object.keys(window.__AIBG||{}).filter(k=>/^kv_title\d*$/.test(k));
-UX.kv=UX.kvs.length?UX.kvs[Math.floor(Math.random()*UX.kvs.length)]:'';
+/* タイトルのまとめ絵（主役5人・ChatGPT 製）：2026-12-12 オーナー「縦画面限定・縦の6枚全部いいよ」
+   data/kv/kv01〜kv06.webp（たて長の6枚）から、開くたびに1枚をランダムにえらぶ（その回はずっと同じ絵。えらんだ1枚だけ読む） */
+UX.kvs=['kv01','kv02','kv03','kv04','kv05','kv06'].map(n=>'data/kv/'+n+'.webp');
+UX.kv=UX.kvs[Math.floor(Math.random()*UX.kvs.length)];
+{const im=new Image();im.decoding='async';im.src=UX.kv;UX.kvImg=im}
+const KVSRC=()=>UX.kv||'';
 UX.lineup=function(){const t=document.getElementById('m-title');if(!t)return;{const o=t.querySelector('.ux-tl');if(o)o.remove()}/* えらんだキャラが変わっていたら並べなおす */const ks=ORD.filter(k=>typeof CHARS!=='undefined'&&CHARS[k]);if(!ks.length)return;
-  /* まとめ絵（kv_title・kv_title2…：主役5人の ChatGPT の絵・data/kv.js）があれば、それを背景にして、立ち絵の並びは出さない */
-  const kv=!!(UX.kv&&IMG(UX.kv));
+  /* まとめ絵があれば、それを背景にして、立ち絵の並びは出さない */
+  const kv=!!KVSRC();
   t.insertAdjacentHTML('afterbegin',`<div class="ux-tl${kv?' kv':''}">${IMG('title_logo')?`<img class="ux-logo" src="${IMG('title_logo')}" alt="ディメンション・ラビリンス">`:''}${kv?'':`<div class="ux-line">${ks.map((k,i)=>`<div class="ux-ch c${i}" style="--c:${CHARS[k].col}"><i></i><img src="${PIC(CHR.mo(k,'idle'),CHARS[k].img)}" alt="${CHARS[k].n}"></div>`).join('')}</div>`}</div>`)};
 {const _t=META.title;META.title=function(){const r=_t.apply(this,arguments);UX.lineup();return r}}
-{const _bg=META.bg;META.bg=function(t){_bg.apply(this,arguments);const b=this.el().querySelector('.m-bg');if(!b)return;const kv=t==='title'&&UX.kv&&IMG(UX.kv);b.toggleAttribute('data-kv',!!kv);
+{const _bg=META.bg;META.bg=function(t){_bg.apply(this,arguments);const b=this.el().querySelector('.m-bg');if(!b)return;const kv=t==='title'&&KVSRC();b.toggleAttribute('data-kv',!!kv);
   if(kv)b.style.backgroundImage=`url(${kv})`;else if(t==='title'&&IMG('home_bg')&&document.querySelector('#m-title .ux-tl'))b.style.backgroundImage=`url(${IMG('home_bg')})`}}
 {const m=document.getElementById('meta');if(m&&m.classList.contains('title')){UX.lineup();META.bg('title')}}
 

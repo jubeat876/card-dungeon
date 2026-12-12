@@ -152,7 +152,8 @@ const eqGive=(s,lv)=>{const v=EQ.inv(),it=v.filter(x=>x.s===s&&x.r===3).sort((a,
   if(it){if((it.lv||0)>=EQ.MAXLV)return null;it.lv=Math.min(EQ.MAXLV,(it.lv||0)+lv);EQ.saveInv(v);return it}
   const a=EQ.add(s,3),v2=EQ.inv(),x=v2.find(y=>y.u===a.u);if(x){x.lv=Math.min(EQ.MAXLV,lv);EQ.saveInv(v2)}return x||a};
 const eqRes=(s,lv)=>{const it=eqGive(s,lv);return it?{t:`${EQ.NM[s][3]} +${it.lv}`,img:META.eqIc({s,r:3}),sub:`${EQ.sname?EQ.sname(s):s}・SSR　「装備」タブで付けられる`}:null};
-const locked=()=>Object.keys(CHARS).filter(k=>META.locked(k));
+/* 2026-12-12：主役は道化師の塔でだけ解放する（ランキングの交換所の「キャラ解放」はなくした） */
+const locked=()=>[];
 const X=[
   {id:'ssr',sec:0,n:'SSR確定券',d:'ガチャで SSR が必ず1つ出る券',ic:()=>PIC('ic_ssr','ic_ticket','it_buff'),c:60,lim:['m',2],ok:()=>!!window.GACHA,why:'いまは使えない',
     give(){const G=window.GACHA,o=G.st();o.ssr=(+o.ssr||0)+1;G.save(o);return{t:'SSR確定券 ×1',sub:'ショップのガチャで使える'}}},

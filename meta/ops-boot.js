@@ -53,7 +53,7 @@ function restore(i){const a=bakAll(),b=a[i];if(!b)return false;backup('もどす
 /* =================================================================== セーブの形の確認（こわれていたら消して初期値に） */
 const SHAPE={};
 ['k52_enh','k52_item','k52_chars','k52_seen','k52_inv','k52_chap','k52_fundgot'].forEach(k=>SHAPE[k]='a');
-['k52_eq','k52_q','k52_st','k52_login','k52_ev','k52_mat','k52_train','k52_arti','k52_bestlv','k52_tower','k52_dgn','k52_gacha','k52_shopd','k52_preset','k52_arena','k52_g2','k52_ci','k52_rk','k52_rkx','k52_chdg','k52_gift','k52_ophold'].forEach(k=>SHAPE[k]='o');
+['k52_eq','k52_q','k52_st','k52_login','k52_ev','k52_mat','k52_train','k52_arti','k52_bestlv','k52_tower','k52_dgn','k52_gacha','k52_shopd','k52_preset','k52_arena','k52_g2','k52_ci','k52_rk','k52_rkx','k52_chdg','k52_gift','k52_ophold','k52_pass'].forEach(k=>SHAPE[k]='o');
 ['k52_cr','k52_gold','k52_glory','k52_best','k52_dlv','k52_hublv','k52_idle','k52_b_hp','k52_b_gold','k52_fmt'].forEach(k=>SHAPE[k]='n');
 function bad(k,raw,why){log('save',`セーブ「${k}」が${why}ので、初期値にもどした`,k);
   try{let o={};try{o=JSON.parse(LS.get(BADK)||'{}')||{}}catch(e){o={}}if(typeof o!=='object'||Array.isArray(o))o={};o[k]={t:Date.now(),raw:clip(raw,20000)};LS.set(BADK,JSON.stringify(o))}catch(e){}

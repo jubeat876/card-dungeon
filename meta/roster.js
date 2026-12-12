@@ -321,15 +321,16 @@ const baseEnt=k=>({id:'base',kind:'base',k,get n(){return BASE[k].n},get col(){r
 const BE={};
 
 const CHR=window.CHR={R,ALL,MAIN,BASE,
-  list(k){k=k||SYSK;return [BE[k],...(R[k]||[])]},
+  /* 2026-12-12 オーナー「最初のやつ（はじめの姿）はもういらない」：えらべるのは主役とガチャの仲間だけ */
+  list(k){k=k||SYSK;return R[k]&&R[k].length?[...R[k]]:[BE[k]]},
   byId(id){return ALL[id]||null},
   isOwned(c){if(!c)return false;return c.kind!=='gacha'||ownSet().has(c.id)},
   ownedOf(k){return this.list(k).filter(c=>this.isOwned(c))},
   lockedOf(k){return (R[k]||[]).filter(c=>c.kind==='gacha'&&!this.isOwned(c))},
-  cur(k){k=k||SYSK;if(!R[k])return BE[k]||{id:'base',kind:'base',k};const id=LS.get('k52_v_'+k)||MAIN[k];if(id==='base')return BE[k];const c=ALL[id];return c&&c.k===k&&this.isOwned(c)?c:ALL[MAIN[k]]},
+  cur(k){k=k||SYSK;if(!R[k])return BE[k]||{id:'base',kind:'base',k};const id=LS.get('k52_v_'+k)||MAIN[k];if(id==='base')return ALL[MAIN[k]];/* はじめの姿をえらんでいたセーブは主役にもどす */const c=ALL[id];return c&&c.k===k&&this.isOwned(c)?c:ALL[MAIN[k]]},
   /* 冒険中のテーマは、その冒険が終わるまで変えられない（戦闘の途中で能力が入れかわらないように） */
   canSet(k){try{return !(META.inRun&&k===SYSK)}catch(e){return true}},
-  set(k,id){const c=id==='base'?BE[k]:ALL[id];if(!c||(c.k&&c.k!==k)||!this.isOwned(c)||!this.canSet(k))return false;LS.set('k52_v_'+k,id);this.faces();return true},
+  set(k,id){if(id==='base'&&R[k]&&R[k].length)return false;/* 2026-12-12 はじめの姿はもう えらべない */const c=id==='base'?BE[k]:ALL[id];if(!c||(c.k&&c.k!==k)||!this.isOwned(c)||!this.canSet(k))return false;LS.set('k52_v_'+k,id);this.faces();return true},
   own(id,on){const s=new Set(ownSet());if(on===false)s.delete(id);else s.add(id);LS.set('k52_vo',JSON.stringify([...s]))},
   /* 専用召喚の SSR：まだ仲間になっていないキャラを1人（かぶらない） */
   give(k){const c=pick(this.lockedOf(k));if(!c)return null;this.own(c.id);this.faces();return c},
@@ -377,8 +378,9 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
   portraitSrc(c){return c?this.thumb(c,c.k):''},
   pickHTML(k){if(!R[k])return '';const cur=this.cur(k),busy=!this.canSet(k);
     return `<div class="vs-wrap"><div class="vs-h"><span>キャラをえらぶ</span><small>${this.ownedOf(k).length}/${this.list(k).length}</small></div><div class="vs-row${busy?' busy':''}" data-k="${k}">${this.list(k).map(c=>{const own=this.isOwned(c),on=c===cur;
-      const tag=c.kind==='base'?'はじめ':c.kind==='main'?'主役':'仲間';const a=this.abOf(c),sub=!own?'専用召喚で出る':a?a.s:(BASE[k].abil||[''])[0];
-      return `<button class="vs-c${on?' on':''}${own?'':' lock'}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(a?a.n+'：'+a.d:(BASE[k].abil||['',''])[1]):'専用召喚（ガチャ）のSSRで仲間になる')}"><em>${tag}</em><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}${c.kind==='base'?'<br><small>（はじめの姿）</small>':''}</span><small>${esc(sub)}</small></button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
+      /* 2026-12-12 オーナー「主役とか仲間とか書いてあるのはいらない」：札（はじめ／主役／仲間）は出さない */
+      const a=this.abOf(c),sub=!own?'専用召喚で出る':a?a.s:(BASE[k].abil||[''])[0];
+      return `<button class="vs-c${on?' on':''}${own?'':' lock'}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(a?a.n+'：'+a.d:(BASE[k].abil||['',''])[1]):'専用召喚（ガチャ）のSSRで仲間になる')}"><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}</span><small>${esc(sub)}</small></button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
   pickBind(p,k,done){p.querySelectorAll('.vs-c').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const id=b.dataset.id,c=id==='base'?BE[k]:ALL[id];
     if(!this.isOwned(c)){snd('deselect');b.classList.remove('nope');void b.offsetWidth;b.classList.add('nope');try{HUB.toast('専用召喚（ガチャ）のSSRで仲間になる')}catch(e){}return}
     if(!this.canSet(k)){snd('deselect');try{HUB.toast('冒険が終わったら変えられる')}catch(e){}return}

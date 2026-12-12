@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>書体くらべ（角の立つ・立体の書体）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reggae+One&family=Dela+Gothic+One&family=Rampart+One&family=RocknRoll+One&family=Stick&family=Train+One&family=Potta+One&display=swap">
+<style>
+body{margin:0;padding:12px;background:#120a1c;color:#f3e3b0;font-family:sans-serif}
+h1{font-size:15px;margin:4px 0 12px;color:#c9b27a}
+.f{margin:0 0 18px;padding:12px 14px;border:1px solid #6a5030;border-radius:12px;background:linear-gradient(#24183a,#140c22)}
+.f small{display:block;font:12px sans-serif;color:#9c8;margin-bottom:6px}
+.t{font-size:30px;line-height:1.25;color:#ffe066;letter-spacing:.04em;
+  text-shadow:0 1px 0 #c77a10,0 2px 0 #a85e08,0 3px 0 #8a4806,0 4px 0 #5c2c04,0 5px 0 #2a0e00,-1px -1px 0 #2a0e00,1px -1px 0 #2a0e00,-1px 1px 0 #2a0e00,0 7px 10px rgba(0,0,0,.8)}
+.m{font-size:18px;margin-top:6px;color:#fff;text-shadow:0 2px 0 #3a1a50,0 3px 0 #000,-1px -1px 0 #000,1px -1px 0 #000}
+.s{font-size:13px;margin-top:4px;color:#e8dcff;text-shadow:0 1px 0 #000}
+</style></head><body>
+<h1>書体くらべ ― ゲームの文字の候補（上にあるほどおすすめ）</h1>
+<div id="L"></div>
+<script>
+const F=[['Reggae One','レゲエ：角がとがっている（いまのおすすめ）'],['Dela Gothic One','デラゴシック：太くて四角い'],['Rampart One','ランパート：もともと立体の字'],['RocknRoll One','ロックンロール：太い・少し丸い角'],['Train One','トレイン：ふちどりの太字'],['Potta One','ポッタ：筆っぽい太字'],['Stick','スティック：細くて角ばる']];
+document.getElementById('L').innerHTML=F.map(([f,d])=>`<div class="f"><small>${f} ― ${d}</small><div class="t" style="font-family:'${f}'">ディメンション・ラビリンス</div>
+<div class="m" style="font-family:'${f}'">エース　戦力 12,345　第5階層</div>
+<div class="s" style="font-family:'${f}'">ランキングイベント・闘技場・ダンジョン・育成・ガチャ・つづきから</div></div>`).join('');
+</script></body></html>

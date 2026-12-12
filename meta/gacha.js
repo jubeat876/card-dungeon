@@ -112,7 +112,7 @@ ${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので�
   /* ---- 動画（テスト：本番は広告SDKの動画） ---- */
   video(id){if(this.vidLeft(id)<1){HUB.toast('今日の動画は見おわった（0時に回復）');return}
     const done=()=>{const o=this.st();o.vid[id]=(o.vid[id]||0)+1;this.save(o);this.run(id,1)};
-    if(LS.get('k52_noads')==='1'){done();return}
+    if(window.NOADS?NOADS():LS.get('k52_noads')==='1'){done();return}/* 広告なしパック・マンスリー／イヤーパス */
     const pics=['ev_banner','gacha_banner','bn_tower','w_'+this.ck(),'home_bg'].map(k=>IMG(k)).filter(Boolean);let left=this.AD;
     const d=META.pop(`<div class="m-t">動画</div><div class="gv-scr">${pics.map((s,i)=>`<img src="${s}" style="animation-delay:${i*1.1}s" alt="">`).join('')}<b class="gv-cd">${left}</b><span class="gv-lb">PR</span></div><div class="m-note2">本番では、ここで広告の動画が流れます（いまはテスト）</div><button class="m-buy" data-a="ok" disabled>あと${left}秒</button>`,
       x=>{x.onclick=null});/* ×で閉じたら報酬なし（回数も減らない） */

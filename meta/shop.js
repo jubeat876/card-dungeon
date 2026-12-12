@@ -39,14 +39,15 @@ function artCSS(){if(document.getElementById('shopArt')||!IMG('fr_big'))return;
 const btn=(cls,attr,top,main,dis,extra)=>`<button class="s2-btn ${cls}" ${attr||''}${dis?' disabled':''}>${top?`<small>${top}</small>`:''}<span>${main}</span>${extra||''}</button>`;
 const head=(t,sec)=>`<div class="s2-head"${sec?` data-sec="${sec}"`:''}><b>${t}</b></div>`;
 
-/* ---- 広告なし（いちばん上） ---- */
-function secNoads(){const it=META.PAY.find(x=>x.id==='noads');if(!it)return '';const own=!!(it.own&&it.own());
-  return `<div class="s2-crown${own?' own':''}" data-pay="noads"><div class="s2-cin"><img src="${PIC(it.ic,'ic_noads')}" alt=""><div class="s2-ct"><b>${it.n}</b><small>広告が出ない・動画ガチャがすぐ引ける</small></div>${btn(own?'off':'gold','','',own?'購入済み':'¥'+N(it.yen),own)}</div></div>`}
+/* ---- パス（いちばん上。2026-12-12：「広告なしパック」と「キャラ ¥1,100」のかわり） ---- */
+function secPass(){const P=window.PASS;if(!P)return '';
+  return ['m','y'].map(k=>{const T=P.T[k],it=META.PAY.find(x=>x.id==='pass_'+k);if(!it)return '';const n=P.left(k);
+    return `<div class="s2-crown${n?' own':''}" data-pay="pass_${k}"><div class="s2-cin"><img src="${PIC(it.ic,'ic_noads')}" alt=""><div class="s2-ct"><b>${T.n}<em>${T.days}日</em></b><small>広告なし・毎日💎${T.day}・買ってすぐ💎${N(T.now)}${n?`<br><u>のこり${n}日（買い足すとのびる）</u>`:''}</small></div>${btn('gold','',n?'のばす':'','¥'+N(T.yen))}</div></div>`}).join('')}
 
-/* ---- キャラクター購入 ---- */
+/* ---- キャラクター：主役は道化師の塔で解放（買えない。押すと解放のしかた） ---- */
 function secChars(){const ks=Object.keys(CHARS).filter(k=>k!=='trump');
-  return head('キャラクター','ch')+`<div class="s2-chars">${ks.map(k=>{const C=CHARS[k],own=!META.locked(k),it=META.PAY.find(x=>x.id==='ch_'+k);if(!it)return '';
-    return `<div class="s2-card s2-chc${own?' own':''}" data-pay="ch_${k}" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'gold','','',own?'解放ずみ':'¥'+N(it.yen),own)}</div>`}).join('')}</div>`}
+  return head('キャラクター','ch')+`<div class="s2-chars">${ks.map(k=>{const C=CHARS[k],own=!META.locked(k);
+    return `<div class="s2-card s2-chc${own?' own':''}" data-lk="${k}" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'blue','','',own?'解放ずみ':`塔の第${META.unlockAt(k)}階`,own)}</div>`}).join('')}</div><div class="s2-note">主役は「道化師の塔」を5階のぼるごとに1人ずつ使えるようになる</div>`}
 
 /* ---- ガチャ（4種を全部ならべる） ---- */
 function gBlock(T){const id=T.id,m=HUB.mat(),cr=META.cr(),pi=G.pity(id),ssr=G.ssrN(),vl=G.vidLeft(id);
@@ -81,7 +82,7 @@ function secPrep(){return head('冒険の準備','prep')+`<div class="m-grid s2-
 /* ---- 画面 ---- */
 let fresh=false;
 META.r_shop=function(){artCSS();const p=document.getElementById('m-shop');if(!p)return;const y=p.scrollTop;
-  p.innerHTML=`<div class="s2">${secNoads()}${secChars()}${secGacha()}${secCr()}${secPack()}${secRes()}${secPrep()}</div>`;
+  p.innerHTML=`<div class="s2">${secPass()}${secChars()}${secGacha()}${secCr()}${secPack()}${secRes()}${secPrep()}</div>`;
   bind(p);
   const t=HUB.stab;HUB.stab=null;
   const el=t==='pay'?p.querySelector('[data-sec=cr]'):t==='gacha'?p.querySelector(`[data-gb="${G.tab}"]`):t?p.querySelector(`[data-sec="${t}"]`):null;
@@ -90,6 +91,7 @@ META.r_shop=function(){artCSS();const p=document.getElementById('m-shop');if(!p)
 META.r_gacha=function(){HUB.stab='gacha';if(this.tab==='shop')this.r_shop()};
 function bind(p){
   p.querySelectorAll('[data-pay]').forEach(d=>d.onclick=()=>{const it=META.PAY.find(x=>x.id===d.dataset.pay);if(!it||(it.own&&it.own()))return;META.sfx();META.confirm(it)});
+  p.querySelectorAll('[data-lk]').forEach(d=>d.onclick=()=>{const k=d.dataset.lk;if(!META.locked(k))return;META.sfx();META.lockPop(k)});
   p.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=+b.dataset.n,id=b.dataset.g;if(!G.pay(n))return;META.sfx();G.tab=id;G.run(id,n)});
   p.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{META.sfx();G.tab=b.dataset.v;G.video(b.dataset.v)});
   p.querySelectorAll('[data-ssr]').forEach(b=>b.onclick=()=>{const o=G.st();if(o.ssr<1)return;o.ssr--;G.save(o);META.sfx();G.tab=b.dataset.ssr;G.run(b.dataset.ssr,1,{ssr:1})});
@@ -134,6 +136,7 @@ const st=document.createElement('style');st.id='shopCSS';st.textContent=`
 .s2-cin>img{height:125%;align-self:flex-end;filter:drop-shadow(0 2px 4px #000)}
 .s2-ct{flex:1;display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.2}
 .s2-ct b{font-size:14px;color:#fff;text-shadow:0 1px 2px #000}.s2-ct small{font-size:10px;color:#e8d8b0}
+.s2-ct b em{font-style:normal;font-size:10px;margin-left:6px;padding:0 6px;border-radius:8px;background:#c0306a;color:#fff;vertical-align:2px}.s2-ct u{text-decoration:none;color:#8f8}
 #meta .s2-cin .s2-btn{flex:0 0 auto;width:96px;height:36px;font-size:14px;padding:0 18px!important;--bw:27px}
 /* キャラクター（商品枠） */
 .s2-chars{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}

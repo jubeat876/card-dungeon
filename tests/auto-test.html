@@ -83,7 +83,9 @@ const mods=()=>D().querySelectorAll('#meta .m-modal');
 const closeMods=()=>mods().forEach(m=>m.remove());
 async function home(){closeMods();E("META.inRun=false");E("META.show('home')");await sleep(700);closeMods()}
 async function page(t){closeMods();E(`META.go('${t}')`);await waitFor(()=>E('META.tab')===t,3000);await sleep(400);closeMods()}
-async function storyClick(ms){const b=await waitFor(()=>{const o=D().getElementById('overlay');const x=D().querySelector('#panel .choices button');return x&&o&&!o.classList.contains('hide')?x:null},ms||15000);if(b){b.click();await sleep(250)}return !!b}
+/* 2026-12-12 から、戦いのはじめは止まる画面ではなく題が流れるだけ（banner）。止まる画面が出たら押す・出ずにバトルが始まってもよい */
+async function storyClick(ms){await sleep(500);const b=await waitFor(()=>{const o=D().getElementById('overlay');const x=D().querySelector('#panel .choices button');if(x&&o&&!o.classList.contains('hide'))return x;
+  const S=E('S');return E('META.inRun')&&S&&S.enemy&&!S.busy&&S.hand&&S.hand.length?'battle':null},ms||15000);if(b&&b!=='battle'){b.click();await sleep(250)}return !!b}
 const errs=t=>E('OPSBOOT').logRead().filter(x=>(x.type==='error'||x.type==='promise')&&x.t>=t&&x.srv===TS);
 const errTxt=a=>a.map(x=>x.msg+(x.at?' @'+x.at:'')).join(' / ').slice(0,300);
 const today=()=>E('META.today()');
@@ -102,8 +104,10 @@ async function run(){
   head('古いセーブ・自動バックアップ');
   seed(Object.assign({},FX,{k52_q:'{"d":"2026-12-11","login":1,'}));/* k52_q をわざとこわす */
   await open();
-  await T('ロード画面（kv10）は読みおわると消える・タイトルのまとめ絵は2枚（kv_title・kv_title2）からランダム',async()=>{const gone=!!(await waitFor(()=>!D().getElementById('boot-ld'),5000));
-    const ks=E('UX.kvs'),k=E('UX.kv');return[gone&&ks.length===2&&ks.includes(k)&&ks.every(x=>E(`META.img('${x}')`)),`ロード画面 ${gone?'消えた':'のこっている'}・まとめ絵 ${ks.join('・')}（今回 ${k}）`]});
+  await T('ロード画面（kv10）は読みおわると消える・タイトル絵は縦長の6枚（data/kv/kv01〜06）からランダム',async()=>{const gone=!!(await waitFor(()=>!D().getElementById('boot-ld'),5000));
+    const ks=E('UX.kvs'),k=E('UX.kv'),ok=await Promise.all(ks.map(x=>W.fetch(x,{cache:'no-store'}).then(r=>r.ok).catch(()=>false)));/* テスト用のサーバーは HEAD に答えないので GET */
+    const shape=ks.length===6&&ks.every((x,i)=>x==='data/kv/kv0'+(i+1)+'.webp');const ld=!!(await waitFor(()=>E('UX.kvImg.naturalWidth')>0,5000));
+    return[gone&&shape&&ks.includes(k)&&ok.every(Boolean)&&ld,`ロード画面 ${gone?'消えた':'のこっている'}・タイトル絵 ${ks.length}枚（ファイル ${ok.filter(Boolean).length}/${ks.length}）・今回 ${k}・読みこみ ${ld?'○':'✕'}`]});
   await T('効果音：ぜんぶエラーなく鳴る・ドットの音（矩形波・パルス波・ザラザラのノイズ）を使っていない',()=>{const S=E('SFX'),bad=[];
     const calls=[['click'],['select',[7]],['deselect'],['type'],['step',[0]],['discard'],['count',[2,6]],['hand',[7,4]],['combo',[6]],['hit',[400,4]],['weak'],['enemy',[true]],['block'],['guard'],['buff'],['heal'],
       ...['burn','freeze','shock','poison','bleed','curse','bless'].map(e=>['elem',[e]]),['win'],['lose'],['upgrade'],['bang'],['sin'],['phase']];
@@ -173,9 +177,19 @@ async function run(){
   await T('クリスタル購入（テスト）：120クリスタルふえて、購入履歴に残る',async()=>{E('META.r_shop()');await sleep(150);const np=pays().length;D().querySelector('#m-shop .s2-crg .m-item[data-id="c1"]').click();await sleep(250);
     const c0=cr();[...mods()].pop().querySelector('.m-buy').click();await sleep(200);const p=pays(),l=p[p.length-1];await sleep(900);closeMods();
     return[cr()-c0===120&&p.length===np+1&&l.id==='c1'&&l.yen===120&&l.srv===TS,`+${cr()-c0}・履歴「${l&&l.n}」¥${l&&l.yen}`]});
-  await T('キャラ購入（テスト）：解放されて、購入履歴に ¥1,100',async()=>{lsd('k52_ch_mahjong');E('META.r_shop()');await sleep(150);const np=pays().length,c0=cr();D().querySelector('#m-shop [data-pay="ch_mahjong"]').click();await sleep(250);
-    [...mods()].pop().querySelector('.m-buy').click();await sleep(200);const p=pays(),l=p[p.length-1];await sleep(900);closeMods();
-    return[lsg('k52_ch_mahjong')==='1'&&p.length===np+1&&l.yen===1100&&cr()===c0,`解放 ${lsg('k52_ch_mahjong')}・履歴「${l&&l.n}」¥${l&&l.yen}`]});
+  await T('主役は「道化師の塔」で解放（5・10・15・20階）・¥1,100 の売り物はない・前に買った解放はそのまま',async()=>{const ks=['mahjong','tarot','colors','hana'];ks.forEach(k=>lsd('k52_ch_'+k));const tw0=lsg('k52_tower');
+    E('META.r_shop()');await sleep(150);const noPay=!D().querySelector('#m-shop [data-pay^="ch_"]'),btn=D().querySelectorAll('#m-shop [data-lk]').length;
+    const at=b=>{lss('k52_tower',JSON.stringify({best:b,v:3,t:Date.now()}));return ks.map(k=>E(`META.locked('${k}')`)?'✕':'○').join('')};
+    const r=[at(0),at(4),at(5),at(10),at(15),at(20)];lss('k52_tower',JSON.stringify({best:0,v:3,t:Date.now()}));lss('k52_ch_tarot','1');const keep=!E("META.locked('tarot')");
+    const pm=!!D().querySelector('#m-shop [data-pay="pass_m"]')&&!!D().querySelector('#m-shop [data-pay="pass_y"]');
+    if(tw0===null)lsd('k52_tower');else lss('k52_tower',tw0);ks.forEach(k=>lss('k52_ch_'+k,'1'));
+    return[noPay&&btn===4&&r.join()==='✕✕✕✕,✕✕✕✕,○✕✕✕,○○✕✕,○○○✕,○○○○'&&keep&&pm,`¥1,100 ${noPay?'なし':'ある'}・塔ボタン ${btn}・解放（0/4/5/10/15/20階）${r.join(' ')}・前に買った分 ${keep?'○':'✕'}・パス売り場 ${pm?'○':'✕'}`]});
+  await T('月間パス（テスト購入）：💎300 すぐ・広告なし・毎日💎100 は1日1回だけ・のこり30日',async()=>{const P=W.PASS,p0=lsg('k52_pass'),c0=cr();lsd('k52_pass');
+    const before=!P.on()&&!E('NOADS()');P.buy('m');await sleep(300);const c1=cr();const left=P.left('m');P.daily(true);const c2=cr();
+    const st=J('k52_pass')||{};st.d='2000-01-01';lss('k52_pass',JSON.stringify(st));P.daily(true);const c3=cr();P.daily(true);const c4=cr();closeMods();
+    const ok=before&&E('NOADS()')&&c1-c0>=300&&left>=29&&left<=30&&c3-c2===100&&c4===c3;
+    if(p0===null)lsd('k52_pass');else lss('k52_pass',p0);lss('k52_cr',String(c0));
+    return[ok,`買う前 広告${before?'あり':'なし'}・買ったら +${c1-c0}・のこり${left}日・次の日 +${c3-c2}・同じ日 +${c4-c3}`]});
   await T('購入の確認を開いたあとで クリスタルが減っても（別の画面など）、足りないまま買えない',async()=>{lss('k52_cr','40');const v0=lsg('k52_b_hp');E("META.confirm(META.SHOP.find(x=>x.id==='hp'))");await sleep(200);
     lss('k52_cr','10');const m=[...mods()].pop();m.querySelector('.m-buy').click();await sleep(200);const t=m.querySelector('.m-buy').textContent;closeMods();
     return[cr()===10&&lsg('k52_b_hp')===v0,`クリスタル 10 のまま（${cr()}）・ボタン「${t}」`]});
@@ -233,7 +247,12 @@ async function run(){
   const selectCards=a=>{const S=E('S');S.sel=[];a.forEach(c=>S.sel.push(c));E('render()')};
   const fightEnd=async()=>{E('S.enemy.curhp=1;S.enemy.hp=Math.max(1,S.enemy.hp)');const tt=Date.now();while(E('META.inRun')&&Date.now()-tt<40000){const o=D().getElementById('overlay'),sb=D().querySelector('#panel .choices button');
       if(sb&&o&&!o.classList.contains('hide')){sb.click();await sleep(300);continue}const S=E('S');if(S&&!S.busy&&S.hand&&S.hand.length){selectCards([S.hand[0]]);D().getElementById('playBtn').click()}await sleep(400)}};
-  await T('ツキ：こいこい → ダメージなしでためる → 勝負で×3 → 敵の番に体力が減ると消える',async()=>{const tb=Date.now();lss('k52_v_hana','base');await fightStart('hana');const S=E('S'),out=[];
+  /* 2026-12-12 オーナー「最初のやつはもういらない」：はじめの姿（ツキ・ステラ…）はえらべなくなったので、その固有能力（こいこい×3・向きの入れかえ）のテストはやめた。
+     ここでは「はじめの姿のセーブが残っていても主役でバトルできる」ことだけ確かめる */
+  await T('はじめの姿のセーブ（"base"）が残っていても、主役でバトルが始まる',async()=>{const tb=Date.now();lss('k52_v_hana','base');lss('k52_v_tarot','base');
+    await fightStart('hana');const a=E('CHR.cur("hana").id')==='T5'&&!E('CHR.sig("hana")');await fightEnd();await fightStart('tarot');const b=E('CHR.cur("tarot").id')==='S4'&&!E('CHR.sig("tarot")');await fightEnd();
+    lsd('k52_v_hana');lsd('k52_v_tarot');const e=errs(tb);return[a&&b&&!e.length&&!E('META.inRun'),`花札 ${a?'ミナモ○':'✕'}・タロット ${b?'フール○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
+  if(false)await T('ツキ：こいこい → ダメージなしでためる → 勝負で×3 → 敵の番に体力が減ると消える',async()=>{const tb=Date.now();lss('k52_v_hana','base');await fightStart('hana');const S=E('S'),out=[];
     let y=pickYaku();if(!y)return[false,'役がない'];selectCards(y);E('S.block=9999');const eh=S.enemy.curhp;D().getElementById('koiBtn').click();await idle();
     const a=S.koi===1&&S.enemy.curhp===eh;out.push(`こいこい：${S.koi}回・敵の体力 ${eh}→${S.enemy.curhp}`);
     y=pickYaku();if(!y)return[false,out.join('・')+'・2回目の役がない'];const m1=E('evaluate')(y).mult;S.koi=0;const m0=E('evaluate')(y).mult;S.koi=1;selectCards(y);E('S.block=9999');
@@ -241,7 +260,7 @@ async function run(){
     y=pickYaku();let c=true;if(y){const e=S.enemy,ai=e.pattern.findIndex(p=>p.t==='atk'||p.t==='multi'||p.t==='pierce');if(ai>=0){e.turn=ai;selectCards(y);E('S.block=0;S.hp=S.maxhp');const h0=S.hp;
       D().getElementById('koiBtn').click();await idle();c=S.koi===0&&S.hp<h0;out.push(`攻撃を受けた：体力 ${h0}→${S.hp}・こいこい ${S.koi}回`)}}
     await fightEnd();lsd('k52_v_hana');const e=errs(tb);return[a&&b&&c&&!e.length&&!E('META.inRun'),out.join('・')+(e.length?'・エラー：'+errTxt(e):'')]});
-  await T('ステラ：大アルカナの3枚に1枚が逆位置・逆位置の効果・向きの入れかえは1戦闘に1回',async()=>{const tb=Date.now();lss('k52_v_tarot','base');await fightStart('tarot');const S=E('S');
+  if(false)await T('ステラ：大アルカナの3枚に1枚が逆位置・逆位置の効果・向きの入れかえは1戦闘に1回',async()=>{const tb=Date.now();lss('k52_v_tarot','base');await fightStart('tarot');const S=E('S');
     const H=S.hand.slice(),Dk=S.deck.slice();let n=0;for(let i=0;i<3000;i++){S.hand=[];S.deck=[{r:7,s:4}];E('draw(1)');if(S.hand[0].rv)n++}S.hand=H;S.deck=Dk;E('render()');const rate=n/3000;
     const ev=E('evaluate'),up=ev([{r:12,s:4}]),rv=ev([{r:12,s:4,rv:1}]);const fx=up.post.selfdmg===5&&!rv.post.selfdmg&&Math.abs(rv.mult/up.mult-.75)<1e-9;/* 吊られた男：正位置 ×2・体力-5／逆位置 ×1.5 */
     const m=S.hand.find(c=>c.s===4);if(!m)return[false,'大アルカナが手札にない'];m.rv=0;selectCards([m]);const pl=()=>D().querySelector('#ability .pill');pl().click();await sleep(150);const f1=m.rv===1&&S.flip===0;pl().click();await sleep(150);const f2=m.rv===1;
@@ -252,37 +271,37 @@ async function run(){
   /* ---------------------------------------------------------------- キャラの選択・仲間の能力（2026-12-12・meta/roster.js） */
   head('キャラの選択・仲間の能力');
   const C=()=>W.CHR,MAINS={trump:'A2',mahjong:'H17',tarot:'S4',colors:'C8',hana:'T5'};
-  await T('はじめは主役（A2・H17・S4・C8・T5、自分の能力）。テーマのもとの能力は はじめの姿だけ。はじめの姿と主役はいつでも使える',async()=>{await home();Object.keys(MAINS).forEach(k=>lsd('k52_v_'+k));lsd('k52_vo');
+  await T('はじめは主役（A2・H17・S4・C8・T5、自分の能力）。はじめの姿はもういない（えらべない・"base" のセーブは主役になる）',async()=>{await home();Object.keys(MAINS).forEach(k=>lsd('k52_v_'+k));lsd('k52_vo');
     const ks=Object.keys(MAINS),cur=ks.map(k=>C().cur(k).id),own=ks.map(k=>C().ownedOf(k).map(c=>c.id).join('+')),n=ks.map(k=>C().list(k).length);
-    const ok=ks.every((k,i)=>cur[i]===MAINS[k]&&!C().sig(k)&&own[i]==='base+'+MAINS[k]&&E('ABIL')[k][0]===C().byId(MAINS[k]).ab.n)&&n.join()==='6,6,5,4,5'&&E('CHARS').tarot.n==='フール';
-    const bs=ks.map(k=>{lss('k52_v_'+k,'base');const r=C().sig(k)&&E('ABIL')[k][0]===C().BASE[k].abil[0];lsd('k52_v_'+k);return r});
+    const ok=ks.every((k,i)=>cur[i]===MAINS[k]&&!C().sig(k)&&own[i]===MAINS[k]&&E('ABIL')[k][0]===C().byId(MAINS[k]).ab.n)&&n.join()==='5,5,4,3,4'&&E('CHARS').tarot.n==='フール';
+    const bs=ks.map(k=>{const s=C().set(k,'base');lss('k52_v_'+k,'base');const r=!s&&C().cur(k).id===MAINS[k]&&!C().sig(k)&&!C().list(k).some(c=>c.kind==='base');lsd('k52_v_'+k);return r});
     const first=ks.every(k=>C().R[k][0].id===MAINS[k]&&C().R[k].filter(c=>c.kind==='main').length===1);
-    return[ok&&bs.every(Boolean)&&first,`えらばれている ${cur.join('・')}・使える ${own.join('・')}・人数 ${n.join('/')}・はじめの姿は固有能力 ${bs.every(Boolean)?'○':'✕'}・主役が先頭 ${first?'○':'✕'}`]});
+    return[ok&&bs.every(Boolean)&&first,`えらばれている ${cur.join('・')}・使える ${own.join('・')}・人数 ${n.join('/')}・はじめの姿 ${bs.every(Boolean)?'いない○':'いる✕'}・主役が先頭 ${first?'○':'✕'}`]});
   await T('前のセーブ：前の主役（H22・S29・C4・T1）をえらんでいた → 持っていなければ新しい主役にもどる・持っていればそのまま',async()=>{await home();lsd('k52_vo');
     const old={mahjong:'H22',tarot:'S29',colors:'C4',hana:'T1'},ks=Object.keys(old);ks.forEach(k=>lss('k52_v_'+k,old[k]));
     const a=ks.map(k=>C().cur(k).id),okA=ks.every((k,i)=>a[i]===MAINS[k]);
     ks.forEach(k=>C().own(old[k]));const b=ks.map(k=>C().cur(k).id),okB=ks.every((k,i)=>b[i]===old[k]&&!C().sig(k)&&E('ABIL')[k][0]===C().byId(old[k]).ab.n);
     const g=ks.every(k=>C().byId(old[k]).kind==='gacha'&&C().lockedOf(k).every(c=>c.kind==='gacha'));ks.forEach(k=>lsd('k52_v_'+k));lsd('k52_vo');
     return[okA&&okB&&g,`持っていない ${a.join('・')}・持っている ${b.join('・')}`]});
-  await T('えらぶ：キャラ紹介で押すと すぐ変わる・読みなおしても そのまま・持っていない仲間は えらべない',async()=>{await home();E("META.world='mahjong';META.go('world')");await sleep(500);
-    const b=D().querySelector('#m-world .vs-c[data-id=base]');if(!b)return[false,'キャラのえらびが出ない'];b.click();await sleep(300);
-    const a1=lsg('k52_v_mahjong')==='base'&&C().cur('mahjong').id==='base'&&!!D().querySelector('#m-world .vs-c.on[data-id=base]')&&D().querySelector('#m-world .m-name').textContent==='ハク';
-    const lock=D().querySelector('#m-world .vs-c.lock'),lt=(lock&&lock.textContent||'').trim();const no=C().set('mahjong','H6');
-    await reload();const a2=C().cur('mahjong').id==='base'&&E('CHARS').mahjong.img==='ch_haku'&&C().sig('mahjong');
-    C().own('H6');const yes=C().set('mahjong','H6');const a3=C().cur('mahjong').id==='H6'&&!C().sig('mahjong')&&E('ABIL').mahjong[0]==='祈り牌'&&E('CHARS').mahjong.n==='メイ';
+  await T('えらぶ：キャラ紹介で押すと すぐ変わる・読みなおしても そのまま・持っていない仲間は えらべない・はじめの姿のボタンはない',async()=>{await home();C().own('H6');E("META.world='mahjong';META.go('world')");await sleep(500);
+    const nb=!D().querySelector('#m-world .vs-c[data-id=base]')&&!/はじめの姿|主役|仲間/.test([...D().querySelectorAll('#m-world .vs-c')].map(x=>x.textContent).join(''));
+    const b=D().querySelector('#m-world .vs-c[data-id=H6]');if(!b)return[false,'キャラのえらびが出ない'];b.click();await sleep(300);
+    const a1=lsg('k52_v_mahjong')==='H6'&&C().cur('mahjong').id==='H6'&&!!D().querySelector('#m-world .vs-c.on[data-id=H6]')&&D().querySelector('#m-world .m-name').textContent==='メイ';
+    const lock=D().querySelector('#m-world .vs-c.lock'),lt=(lock&&lock.textContent||'').trim();const no=!!lock&&C().set('mahjong',lock.dataset.id);
+    await reload();const a2=C().cur('mahjong').id==='H6'&&!C().sig('mahjong')&&E('ABIL').mahjong[0]==='祈り牌'&&E('CHARS').mahjong.n==='メイ';
     C().set('mahjong','H17');C().own('H6',false);
-    return[a1&&/専用召喚で出る/.test(lt)&&!no&&a2&&yes&&a3,`押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}・仲間 ${a3?'○':'✕'}`]});
-  await T('ホームの「キャラ変更」：押すと えらぶ画面 → えらぶと閉じて変わる',async()=>{await home();const b=D().querySelector('#m-home .m-sl[data-k=trump] .vs-hb');if(!b)return[false,'ボタンがない'];b.click();await sleep(300);
-    const m=D().querySelector('.m-modal.vs-pop'),n=m?m.querySelectorAll('.vs-c').length:0;const x=m&&m.querySelector('.vs-c[data-id=base]');x&&x.click();await sleep(400);
-    const ok=C().cur('trump').id==='base'&&!D().querySelector('.m-modal.vs-pop')&&E('CHARS').trump.n==='エース';C().set('trump','A2');closeMods();return[n===6&&ok,`キャラ ${n}人・えらんで閉じる ${ok?'○':'✕'}`]});
+    return[nb&&a1&&/専用召喚で出る/.test(lt)&&!no&&a2,`はじめの姿・主役/仲間の字 ${nb?'なし○':'ある✕'}・押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}`]});
+  await T('ホームの「キャラ変更」：押すと えらぶ画面 → えらぶと閉じて変わる',async()=>{await home();C().own('A15');const b=D().querySelector('#m-home .m-sl[data-k=trump] .vs-hb');if(!b)return[false,'ボタンがない'];b.click();await sleep(300);
+    const m=D().querySelector('.m-modal.vs-pop'),n=m?m.querySelectorAll('.vs-c').length:0,nb=!!m&&!m.querySelector('.vs-c[data-id=base]');const x=m&&m.querySelector('.vs-c[data-id=A15]');x&&x.click();await sleep(400);
+    const ok=C().cur('trump').id==='A15'&&!D().querySelector('.m-modal.vs-pop')&&E('CHARS').trump.n===C().byId('A15').n;C().set('trump','A2');C().own('A15',false);closeMods();return[n===5&&nb&&ok,`キャラ ${n}人（はじめの姿 ${nb?'なし':'あり'}）・えらんで閉じる ${ok?'○':'✕'}`]});
   await T('絵がない仲間：自分のポーズ → 自分の idle → テーマの絵。待機アニメがなければ止め絵',()=>{const ab=E('ART').all.bg,AI=W.__AIBG||{},BG=E('BGPIC'),save={};
     Object.keys(ab).concat(Object.keys(AI),Object.keys(BG)).filter(k=>/^mo_A21_/.test(k)).forEach(k=>{save[k]=[ab[k],AI[k],BG[k]];delete ab[k];delete AI[k];delete BG[k]});C().own('A21');C().set('trump','A21');
     try{const m=p=>C().mo('trump',p),r=[];
       r.push(m('cast')==='mo_trump_cast'&&E('CHARS').trump.img==='ch_ace'&&E('CHARS').trump.n==='ノワール');
       const im=ab.mo_trump_idle||{};ab.mo_A21_idle=im;r.push(m('cast')==='mo_A21_idle'&&m('l0')===null&&E('CHARS').trump.img==='mo_A21_idle');
       ab.mo_A21_cast=im;ab.mo_A21_l0=im;ab.mo_A21_l1=im;r.push(m('cast')==='mo_A21_cast'&&m('slash')==='mo_A21_idle'&&m('l1')==='mo_A21_l1'&&m('l2')===null);
-      C().set('trump','base');r.push(m('cast')==='mo_trump_cast'&&E('CHARS').trump.img==='ch_ace');
-      return[r.every(Boolean),`絵なし ${r[0]?'○':'✕'}・idleだけ ${r[1]?'○':'✕'}・ポーズとアニメ ${r[2]?'○':'✕'}・はじめの姿 ${r[3]?'○':'✕'}`]}
+      r.push(!C().set('trump','base')&&C().cur('trump').id==='A21');
+      return[r.every(Boolean),`絵なし ${r[0]?'○':'✕'}・idleだけ ${r[1]?'○':'✕'}・ポーズとアニメ ${r[2]?'○':'✕'}・はじめの姿にはもどせない ${r[3]?'○':'✕'}`]}
     finally{['mo_A21_idle','mo_A21_cast','mo_A21_l0','mo_A21_l1'].forEach(k=>delete ab[k]);for(const k in save){const[a,b,c]=save[k];if(a)ab[k]=a;if(b)AI[k]=b;if(c)BG[k]=c}C().set('trump','A2');C().own('A21',false)}});
   /* 主役と仲間ぜんいんの能力を、本当のバトルの中で呼んでみる（予想ダメージ・能力の表示・攻撃のあと・受けたとき・ターンのはじめ…）。そのあと仲間で1回 攻撃する */
   const hooks=async k=>{const S=E('S'),out=[];for(const c of C().R[k]){if(!c.h)continue;if(c.kind==='gacha')C().own(c.id);lss('k52_v_'+k,c.id);

@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ディメンション・ラビリンス</title>
+<script>/* たて画面専用（2026-12-12）：横長の画面で直接開かれたら play.html（まんなかに縦長の画面）へ。
+  iframe の中（play.html・テスト）や ?inframe=1 / ?land=1 のときはそのまま */
+(function(){try{var s=location.search;if(window.top===window&&!/[?&](inframe|land)=/.test(s)&&innerWidth>innerHeight*0.9)location.replace('play.html'+s+location.hash)}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0b0812;color:#eee;font-family:"Hiragino Sans",sans-serif;min-height:100vh;overflow-x:hidden;user-select:none}
@@ -247,7 +250,7 @@ button.play{border-image:none;background:linear-gradient(180deg,#ff6a96,#b0204e)
 <body>
 <!-- 2026-12-12 ロード画面：データ（10ファイル・約60MB）を1つ読むごとにバーがのびる。読みおわったら消える -->
 <div id="boot-ld" aria-hidden="true"><img class="bl-art" src="data/loading.webp" alt="" fetchpriority="high"><img class="bl-logo" src="data/loading_logo.webp" alt="" fetchpriority="high"><b class="bl-sh"></b><div class="bl-box"><div class="bl-t">よみこみ中…</div><div class="bl-bar"><i id="bl-fill"></i></div></div></div>
-<script>window.BL=(()=>{let n=0;return()=>{n++;const f=document.getElementById('bl-fill');if(f)f.style.width=Math.min(100,4+n*9.6)+'%'}})();
+<script>window.BL=(()=>{let n=0;return()=>{n++;const f=document.getElementById('bl-fill');if(f)f.style.width=Math.min(100,4+n*13.7)+'%'}})();
 document.addEventListener('DOMContentLoaded',()=>{const d=document.getElementById('boot-ld');if(!d)return;document.getElementById('bl-fill').style.width='100%';setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),550)},250)})</script>
 <div id="game">
   <div class="top"><span id="floorInfo"></span><div id="relics"></div>
@@ -282,12 +285,11 @@ document.addEventListener('DOMContentLoaded',()=>{const d=document.getElementByI
 <script src="data/aibg-2.js"></script><script>BL()</script>
 <script src="data/aiimg-1.js"></script><script>BL()</script>
 <script src="data/aiimg-2.js"></script><script>BL()</script>
-<script src="data/dotpx-1.js"></script><script>BL()</script>
-<script src="data/dotpx-2.js"></script><script>BL()</script>
+<!-- 2026-12-12 オーナー「ドットは廃止します」：ドット絵（data/dotpx-*.js・約14MB）は読まない（ドット版の控え card-dungeon-ドット版.html だけが使う）。
+     タイトルのまとめ絵は data/kv/kv01〜06.webp から1枚だけ読む（meta/ux.js） -->
 <script src="data/chars-1.js"></script><script>BL()</script>
 <script src="data/chars-2.js"></script><script>BL()</script>
 <script src="data/chars-3.js"></script><script>BL()</script>
-<script src="data/kv.js"></script><script>BL()</script>
 <!-- エフェクト（光・粒子・斬撃だけコードで描く。キャラの絵は BGPIC の ChatGPT 画像）。fx/ が無くてもゲームは動く -->
 <script src="fx/core.js"></script>
 <script src="fx/effects/physical.js"></script>
@@ -324,31 +326,39 @@ try{window.OPSBOOT&&OPSBOOT(LS)}catch(e){}
 const BAYER=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
 
 /* ===================== ドット文字 ===================== */
-let JPF='"Tsukushi A Round Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif';
+/* 書体（2026-12-12 オーナー「殺風景。尖ってる・角が立つ・立体感のある書体に全部変えて」）：
+   Reggae One（Google Fonts・角がとがった太字。太さは1種類なので太字のまね＝font-synthesis はしない）。
+   立体感は、字の下に暗い色を何枚も重ねて出す（pxText の ex・CSS の text-shadow）。くらべた候補：tests/fonts.html */
+const GF='"Reggae One"';
+let JPF=GF+',"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif';
 const mctx=document.createElement('canvas').getContext('2d');
 function wrapLines(text,size,maxW){mctx.font=`${FW('bold')}${size}px ${UIF}`;const out=[];String(text).split('\n').forEach(par=>{if(!maxW){out.push(par);return}let line='';for(const ch of par){if(mctx.measureText(line+ch).width>maxW&&line){out.push(line);line=ch}else line+=ch}out.push(line)});return out}
 const DPR=Math.max(2,Math.ceil(window.devicePixelRatio||1));
-function FW(w){return document.body&&document.body.classList.contains('dotmode')?'':w+' '}
-let UIF='"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif';
+function FW(w){return ''}/* Reggae One は太さが1種類（太字のまねをすると字がつぶれる） */
+let UIF=JPF;
+/* 文字の絵。大きい字（見た目20px以上）は、下に暗い色を重ねて立体にする（o.ex で厚みを変えられる。0 で平ら） */
 function pxText(text,o={}){const size=o.size||12,scale=o.scale||2,lh=o.lh||1.45,R=Math.ceil(scale*DPR);
+  const ex=o.ex!=null?o.ex:(o.shadow===null?0:size*scale>=20?Math.min(3,size*.16):size*scale>=14?.8:0);
   const mW=o.maxW?o.fit?o.maxW:Math.min(o.maxW,Math.max(180,innerWidth-(o.maxW>=400?112:40))):0;const lines=wrapLines(text,size,mW?mW/scale:0);mctx.font=`${FW('bold')}${size}px ${o.font||UIF}`;
-  const pad=2,w=Math.ceil(Math.max(1,...lines.map(l=>mctx.measureText(l).width)))+pad*2,lhp=Math.round(size*lh),h=lines.length*lhp+pad*2;
-  const cv=document.createElement('canvas');cv.width=w*R;cv.height=h*R;const c=cv.getContext('2d');c.scale(R,R);c.font=`${FW('bold')}${size}px ${o.font||UIF}`;c.textBaseline='top';c.lineJoin='round';
+  const pad=2,w=Math.ceil(Math.max(1,...lines.map(l=>mctx.measureText(l).width)))+pad*2,lhp=Math.round(size*lh),h=lines.length*lhp+pad*2+Math.ceil(ex);
+  const cv=document.createElement('canvas');cv.width=w*R;cv.height=h*R;const c=cv.getContext('2d');c.scale(R,R);c.font=`${FW('bold')}${size}px ${o.font||UIF}`;c.textBaseline='top';c.lineJoin='miter';c.miterLimit=3;
   lines.forEach((l,i)=>{const y=pad+i*lhp+Math.round((lhp-size)/2);
-    if(o.shadow!==null){c.strokeStyle=o.shadow||'#000';c.lineWidth=Math.max(1.6,size*.2);c.strokeText(l,pad,y+.7);c.strokeText(l,pad,y)}
+    if(o.shadow!==null){c.strokeStyle=o.shadow||'#000';c.lineWidth=Math.max(1.6,size*.2);
+      if(ex){c.fillStyle=o.shadow||'#000';for(let k=ex;k>0;k-=.5){c.strokeText(l,pad,y+k);c.fillText(l,pad,y+k)}}
+      c.strokeText(l,pad,y+.7);c.strokeText(l,pad,y)}
     const g=c.createLinearGradient(0,y,0,y+size);g.addColorStop(0,o.color||'#fff');g.addColorStop(1,o.color2||o.color||'#fff');c.fillStyle=g;c.fillText(l,pad,y)});
   cv.style.width=w*scale+'px';cv.style.height=h*scale+'px';return cv}
 function T(el,text,o){el.innerHTML='';if(text!==''&&text!=null)el.appendChild(pxText(text,o));return el}
 const F3={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001010010010','8':'111101111101111','9':'111101111001111',
  A:'010101111101101',J:'001001001101111',Q:'010101101110011',K:'101101110101101',C:'111100100100111',O:'111101101101111',M:'101111111101101',B:'110101110101110',X:'101101010101101',
  '+':'000010111010000','-':'000000111000000','!':'010010010000010','.':'000000000000010','/':'001001010100100','%':'101001010100101',' ':'000000000000000',':':'000010000010000'};
-let NUMF='"Arial Rounded MT Bold","Hiragino Maru Gothic ProN",'+JPF;
+let NUMF=JPF;
 function numCanvas(str,o={}){const scale=o.scale||3,fs=8*scale,s=String(str).toUpperCase().replace(/X/g,'×');
-  mctx.font=`${FW('900')}${fs}px ${NUMF}`;const lw=Math.max(2.5,fs*.24),w=Math.ceil(mctx.measureText(s).width+lw*2+2),h=Math.ceil(fs*1.2);
-  const cv=document.createElement('canvas');cv.width=w*DPR;cv.height=h*DPR;const c=cv.getContext('2d');c.scale(DPR,DPR);c.font=`${FW('900')}${fs}px ${NUMF}`;c.textBaseline='middle';c.lineJoin='round';
-  c.strokeStyle=o.outline||'#14091e';c.lineWidth=lw;c.strokeText(s,lw,h/2+1.2);c.strokeText(s,lw,h/2);
-  const cols=o.colors||[o.color||'#fff'],g=c.createLinearGradient(0,h/2-fs*.4,0,h/2+fs*.4);cols.forEach((cc,k)=>g.addColorStop(cols.length>1?k/(cols.length-1):0,cc));
-  c.fillStyle=g;c.fillText(s,lw,h/2);cv.style.width=w+'px';cv.style.height=h+'px';return cv}
+  mctx.font=`${FW('900')}${fs}px ${NUMF}`;const lw=Math.max(2.5,fs*.24),ex=Math.max(1,fs*.1),w=Math.ceil(mctx.measureText(s).width+lw*2+2),h=Math.ceil(fs*1.2+ex);
+  const cv=document.createElement('canvas');cv.width=w*DPR;cv.height=h*DPR;const c=cv.getContext('2d');c.scale(DPR,DPR);c.font=`${FW('900')}${fs}px ${NUMF}`;c.textBaseline='middle';c.lineJoin='miter';c.miterLimit=3;
+  const cy=(h-ex)/2;c.strokeStyle=o.outline||'#14091e';c.fillStyle=o.outline||'#14091e';c.lineWidth=lw;for(let k=ex;k>0;k-=.5){c.strokeText(s,lw,cy+k);c.fillText(s,lw,cy+k)}/* 立体の厚み */c.strokeText(s,lw,cy);
+  const cols=o.colors||[o.color||'#fff'],g=c.createLinearGradient(0,cy-fs*.4,0,cy+fs*.4);cols.forEach((cc,k)=>g.addColorStop(cols.length>1?k/(cols.length-1):0,cc));
+  c.fillStyle=g;c.fillText(s,lw,cy);cv.style.width=w+'px';cv.style.height=h+'px';return cv}
 const GOLD=['#fffbd0','#ffe870','#ffc828','#f09818','#c86808'],BLUE=['#e0f8ff','#90e0ff','#40b8ff','#2088e0','#1050b0'],REDN=['#ffe0e0','#ff9090','#ff4848','#e02020','#a00c0c'],WHITE=['#ffffff','#f0f0ff','#d8d8f0','#c0c0e0','#a0a0c8'];
 
 /* ===================== 小さなアイコン ===================== */
@@ -448,13 +458,18 @@ const SONGS={
   lead:[[[0,14,3],[3,17,3],[6,21,4],[10,20,2],[12,21,4]],[[0,22,6],[6,21,2],[8,17,4],[12,14,4]],[[0,19,3],[3,22,3],[6,26,6],[12,24,2],[14,22,2]],[[0,21,8],[8,25,4],[12,28,4]],
    [[0,26,4],[4,24,2],[6,22,2],[8,21,4],[12,17,4]],[[0,22,3],[3,21,3],[6,17,2],[8,14,8]],[[0,16,3],[3,19,3],[6,24,4],[10,22,2],[12,19,4]],[[0,21,4],[4,13,2],[6,16,2],[8,21,8]]]}};
 SONGS.final={...SONGS.boss,bpm:184,drum:3};SONGS.final2={...SONGS.boss,bpm:196,drum:3,tr:1};
+/* ホームの曲（2026-12-12）：ゆったり・あたたかい（ド・ラ・ファ・ソの和音）。ドラムなし。ダンジョンの曲とはっきりちがう */
+SONGS.home={bpm:88,tr:-3,bass:'off',drum:0,pad:1,arp:[0,2,1,3,4,3,1,2],
+  ch:[[0,4,7],[-3,0,4],[-7,-3,0],[-5,-1,2],[0,4,7],[-3,0,4],[-7,-3,0],[-5,-1,2]],
+  lead:[[[0,16,4],[4,19,4],[8,24,6],[14,23,2]],[[0,21,8],[8,19,4],[12,16,4]],[[0,17,4],[4,21,4],[8,24,4],[12,21,4]],[[0,19,12],[12,14,4]],
+   [[0,16,4],[4,19,4],[8,24,4],[12,26,4]],[[0,28,6],[6,26,2],[8,24,8]],[[0,21,4],[4,24,4],[8,26,4],[12,24,4]],[[0,23,8],[8,26,4],[12,23,4]]]};
 function bgmStep(g,i,w,sd){const bar=Math.floor(i/16)%16,s=i%16,c=g.ch[bar%g.ch.length],tr=g.tr,cn=k=>(k<3?c[k]:c[k-3]+12)+tr;
   tone(nf(cn(g.arp[s%8])),sd*.9,{type:'p12',vol:.026,when:w,echo:1});
   const r=c[0]+tr-24;
   if(g.bass==='off'){if(s%4===2)tone(nf(r),sd*1.8,{type:'triangle',vol:.17,when:w})}
   else if(s%2===0)tone(nf(r+(s%4===2?12:0)),sd*1.6,{type:'triangle',vol:.18,when:w});
   const kick=()=>tone(140,.13,{type:'sine',slide:.28,vol:.22,when:w});
-  if(!(g.drum===1&&bar<2)){if(s%4===0)kick();if(g.drum>=3&&(s===14||s===7))kick();
+  if(g.drum&&!(g.drum===1&&bar<2)){if(s%4===0)kick();if(g.drum>=3&&(s===14||s===7))kick();
     if(s%4===2||(g.drum>=2&&s%2===1))noise(.03,{hp:8000,vol:g.drum>=2?.018:.03,when:w});
     if(s===4||s===12)noise(.12,{bp:1700,vol:.07,when:w,crunch:2})}
   if(bar>=8){for(const[st,n,len]of g.lead[bar-8])if(st===s)tone(nf(n-12+tr),sd*len*.95,{type:'p25',vol:.055,when:w,echo:1})}
@@ -1399,7 +1414,7 @@ const HXLINE={trump:'役の効果：ペア 次の手札+1／ツーペア 捨て�
   other:'役の効果：ペア 次の手札+1／ツーペア 捨て直し+1／スリーカード 防御破壊／フルハウス マーク効果×2／フォーカード 敵1ターン停止／連番の役 COMBO+1（5枚なら全体攻撃）／同じ種類の役 マーク効果×2'};
 const discMax=()=>3+(has('glove')?1:0);
 const SINS=[{id:'pride',n:'傲慢',col:'#f0c040',d:'倍率×2。ただしハイカードとペアでは攻撃できない'},
- {id:'greed',n:'強欲',col:'#40d080',d:'カード強化が毎回2回。そのかわり敵の体力+25%'},
+ {id:'greed',n:'強欲',col:'#40d080',d:'勝ったときのコインが2倍。そのかわり敵の体力+25%'},
  {id:'envy',n:'嫉妬',col:'#60c060',d:'与える状態異常が2倍。受ける状態異常も2倍'},
  {id:'wrath',n:'憤怒',col:'#ff4040',d:'減った体力10ごとに倍率+1。回復量は半分'},
  {id:'lust',n:'色欲',col:'#ff60b0',d:'♥を使うと与えたダメージの10%回復。最大体力-15'},
@@ -1632,7 +1647,7 @@ async function chooseChar(){const ks=Object.keys(CHARS);const items=ks.map(k=>{c
     return{n:C.n,d:`【${C.t}】${C.who}\n能力「${ABIL[k][0]}」${ABIL[k][1]}`,col:C.col,node:w}});
   const i=await choiceScreen('札使いをえらぶ','五つの次元から、同じ日に召喚された札使いたち。\nだれの札で、迷宮に挑む？',items,{skip:false});setChar(ks[i])}
 function setChar(k){HERO.el&&(HERO.el.style.display='none');SYSK=k;LS.set('k52_char',k);ever('chars',k);Object.keys(cardCache).forEach(x=>delete cardCache[x]);setHelp()}
-function setHelp(){T($('help'),CHARS[SYSK].help+'\n'+(HXLINE[SYSK]||HXLINE.other)+'\n'+(window.CHR&&!CHR.sig()?'能力':'固有能力')+'「'+ABIL[SYSK][0]+'」'+ABIL[SYSK][1]+'\n役を続けるとCOMBO。敵を倒すとカード強化。属性で状態異常。アイコンにマウスを乗せると説明が出ます',{size:12,scale:1,color:'#998',maxW:Math.min(900,innerWidth-30),fit:1})}
+function setHelp(){T($('help'),CHARS[SYSK].help+'\n'+(HXLINE[SYSK]||HXLINE.other)+'\n'+(window.CHR&&!CHR.sig()?'能力':'固有能力')+'「'+ABIL[SYSK][0]+'」'+ABIL[SYSK][1]+'\n役を続けるとCOMBO。敵を倒すとコイン（商人でカード強化を買える）。属性で状態異常。アイコンにマウスを乗せると説明が出ます',{size:12,scale:1,color:'#998',maxW:Math.min(900,innerWidth-30),fit:1})}
 
 const FAMACT={mecha:['guard','multi'],dragon:['big','stat'],beast:['multi','big'],chimera:['stat','multi'],slime:['heal','stat'],golem:['guard','big'],undead:['stat','curse'],demon:['buff','big'],insect:['stat','multi'],spirit:['stat','heal'],sin:['curse','big'],god:['heal','big']};
 const FLOORS=[
@@ -1696,13 +1711,19 @@ async function nextBattle(){META.reach(S.floor+1);const f=S.floor,guard=S.battle
   if(!guard&&!boss){const r=Math.random();const n=pf?pf.n.length:f===0?(r<.5?1:2):(r<.25?1:r<.7?2:3);if(n>1){const hm=n===2?.6:.45,am=n===2?.65:.5;const grp=[e];for(let i=1;i<n;i++)grp.push(pf?makeEnemy(pf.n[i].e,f,false,false,pf.n[i]):makeEnemy(pickEnemy(f,false),f,false,false));
     grp.forEach(g=>{g.hp=g.curhp=Math.max(1,Math.round(g.hp*hm));g.pattern=g.pattern.map(a=>a.v?{...a,v:Math.max(1,Math.round(a.v*am))}:a)});e=grp}}
   bgTheme=THEMES[f];
-  if(S.battle===0)await story(`第${f+1}階層`,FLOORS[f].a+(f<14?(pf?`\n\nこの階層の主は【${FAMNAME[FLOOR_RACE[f]]}】の ${S.gpick.name}。\n（「地図」で、この先の敵をたしかめられる）`:`\n\nうわさでは、この階層の主は【${FAMNAME[FLOOR_RACE[f]]}】。\n${S.gcand.length>1?'どちらが待つかは、会うまでわからない。':'残るは、あと一体。'}`):''),['進む'],f<14?S.gcand:null,!pf);
+  /* 2026-12-12 オーナー「敵出現しましたみたいな欄もいらない。そのまま次突入」：階層の紹介・最深部の前の、止まる画面はなくした（題だけ流れる） */
+  if(S.battle===0)banner(`第${f+1}階層`,f<14&&S.gpick?`階層の主：${S.gpick.name}`:'');
   await walk(guard,boss);
-  if(boss)await story('最深部の広間','「ようこそ、異世界の札使いくん！」\n道化師は両手を広げた。\n「帰りたいんだろう？ だったら、ボクに勝ってごらん！」',['⚔ 戦う'],ent);
-  startBattle(e)}
-async function walk(guard,boss){S.enemy=null;if(S.foes){setupFoes([{}]);S.foes=null;S.enemy=null}S.hand=[];S.sel=[];hideOverlay();clearCenter();$('hand').innerHTML='';$('preview').innerHTML='';
+  await stageFade(1);
+  if(boss)banner('最深部の広間','道化師が待っている');else if(guard)banner(`第${f+1}階層の主`,ent.name);
+  startBattle(e);stageFade(0);
+  if(boss)setTimeout(()=>{try{say('「ようこそ、異世界の札使いくん！ 帰りたいなら、ボクに勝ってごらん！」','#f8f')}catch(x){}},900)}
+/* 画面の切りかえを、ぱっと変えずに暗くしてから変える（2026-12-12「切り替えがカクってなる」） */
+function stageFade(on){const st=$('stage');if(!st)return Promise.resolve();let f=document.getElementById('stFade');if(!f){f=document.createElement('div');f.id='stFade';st.appendChild(f)}
+  f.style.transition=`opacity ${on?160:340}ms ease`;f.style.opacity=on?'1':'0';return wait(on?170:0)}
+async function walk(guard,boss){await stageFade(1);S.enemy=null;if(S.foes){setupFoes([{}]);S.foes=null;S.enemy=null}S.hand=[];S.sel=[];hideOverlay();clearCenter();$('hand').innerHTML='';$('preview').innerHTML='';
   $('playBtn').disabled=true;$('discardBtn').disabled=true;$('koiBtn').disabled=true;
-  const st=$('stage'),sp=$('enemySprite'),ui=$('walkUI');sp.style.visibility='hidden';bgKey='bg_walk';st.classList.add('walking');drawBg();ui.innerHTML='';
+  const st=$('stage'),sp=$('enemySprite'),ui=$('walkUI');sp.style.visibility='hidden';bgKey='bg_walk';st.classList.add('walking');drawBg();ui.innerHTML='';stageFade(0);
   if(guard)BGM.stop();else BGM.play('road');
   say('');ui.innerHTML='';
   const steps=guard?12:8+(Math.random()*4|0);
@@ -1940,9 +1961,11 @@ const LINES={
 let lastSpeak=0;
 function speak(kind,force){const now=performance.now();if(!force&&now-lastSpeak<1600)return '';const L=LINES[SYSK][kind];const t=L[Math.random()*L.length|0];lastSpeak=now;
   document.querySelectorAll('.bubble').forEach(b=>b.remove());const b=document.createElement('div');b.className='bubble';b.style.borderColor=CHARS[SYSK].col;
-  if(BGPIC[CHARS[SYSK].img]){const im=document.createElement('img');im.src=BGPIC[CHARS[SYSK].img].src;b.appendChild(im)}b.appendChild(pxText(t,{size:12,scale:2,color:'#fff',maxW:420}));
-  const pl=$('player').getBoundingClientRect(),g=$('game').getBoundingClientRect();const hv=HERO.el&&HERO.el.style.display!=='none'&&HERO.on();const z=GZ();b.style.left=((pl.left-g.left)/z+(hv?HERO.el.offsetWidth-40:8))+'px';b.style.top=((pl.top-g.top)/z-(hv?70:8))+'px';$('game').appendChild(b);
-  b.animate([{opacity:0,transform:'translateY(-100%) scale(.7)'},{opacity:1,transform:'translateY(-100%) scale(1)'}],{duration:160,easing:'ease-out',fill:'forwards'});
+  if(BGPIC[CHARS[SYSK].img]){const im=document.createElement('img');im.src=BGPIC[CHARS[SYSK].img].src;b.appendChild(im)}const pt=typeof PORTRAIT==='function'&&PORTRAIT();b.appendChild(pxText(t,{size:12,scale:2,color:'#fff',maxW:pt?300:420}));
+  const pl=$('player').getBoundingClientRect(),g=$('game').getBoundingClientRect();const hv=HERO.el&&HERO.el.style.display!=='none'&&HERO.on();const z=GZ();
+  if(pt&&hv){const hr=HERO.el.getBoundingClientRect();b.style.left=((hr.left-g.left)/z+hr.width/z*.42)+'px';b.style.top=((hr.top-g.top)/z+4)+'px';b.classList.add('pt')}/* たて画面：主役の頭の横に出す（敵の体力にかぶらない） */
+  else{b.style.left=((pl.left-g.left)/z+(hv?HERO.el.offsetWidth-40:8))+'px';b.style.top=((pl.top-g.top)/z-(hv?70:8))+'px'}$('game').appendChild(b);
+  const ty=b.classList.contains('pt')?'':'translateY(-100%) ';b.animate([{opacity:0,transform:ty+'scale(.7)'},{opacity:1,transform:ty+'scale(1)'}],{duration:160,easing:'ease-out',fill:'forwards'});
   setTimeout(()=>b.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).finished.then(()=>b.remove()),kind==='in'?2600:2000);return t}
 /* ===================== 固有能力 ===================== */
 function moonPhase(){return((S.turnNo||1)-1)%4}
@@ -2036,15 +2059,23 @@ async function phase2(){const e=S.enemy;e.phase=2;SFX.phase();BGM.play('final2')
 async function win(){CHR.on('end');if(S.cards)S.cards.forEach(c=>{if(c.rv)c.rv=0});/* 戦闘のあとは、デッキの札をぜんぶ正位置にもどす */META.q('kill',(S.foes||[1]).length);S.busy=true;focusFoe(S.enemy);if(S.enemy.guard)BGM.stop();const sp=$('enemySprite');flash('rgba(255,255,255,.6)');shake(S.enemy.guard?18:10);SFX.win();await deathAnim(S.enemy);await wait(1100);resetAct();
   if(S.mode&&window.HUB)return HUB.won();/* 塔・日替わりダンジョン（meta/hub.js） */
   const e=S.enemy;if(e.boss)return ending();
-  const f=S.floor;if(e.guard){S.maxhp+=3;S.hp=Math.min(S.maxhp,S.hp+8)}else if(!dl(3))S.hp=Math.min(S.maxhp,S.hp+6);if(S.eq&&S.eq.bheal)S.hp=Math.min(S.maxhp,S.hp+S.eq.bheal);
-  await story((S.foes&&S.foes.length>1)?`魔物の群れ（${S.foes.length}体）をたおした！`:`${e.name} をたおした！`,`${e.guard?'体力が8回復した。\n最大体力+3！':dl(3)?'（回復はない。先を急げ）':'体力が6回復した。'}\n\n戦利品を手に入れた……`,['戦利品を見る'],e);
-  for(let i=0;i<(sin('greed')?2:1);i++)await lootScreen(i,e);await EQ.dropScreen(f,e.guard);
+  /* 2026-12-12 オーナー「戦利品なし。カード強化いらない。コイン勝手に追加する感じで次飛ばして」：
+     「たおした！」と戦利品（カード強化かコインをえらぶ）の画面はなくした。コインと回復は自動で入り、すぐ次へ */
+  const f=S.floor,hp0=S.hp;if(e.guard){S.maxhp+=3;S.hp=Math.min(S.maxhp,S.hp+8)}else if(!dl(3))S.hp=Math.min(S.maxhp,S.hp+6);if(S.eq&&S.eq.bheal)S.hp=Math.min(S.maxhp,S.hp+S.eq.bheal);
+  const g=winGold(e);S.gold+=g;try{SFX.count(3,3);floatAt($('phpText'),`コイン +${g}`,'#ffe040',3,-40);if(S.hp>hp0)setTimeout(()=>floatAt($('phpText'),'体力 +'+(S.hp-hp0)+(e.guard?'・最大体力+3':''),'#6f8',2,-10),250);render()}catch(x){}
+  await EQ.dropScreen(f,e.guard);await wait(450);
   if(e.guard){await relicScreen();if([3,7,11].includes(f))await sinScreen();
-    await story(`第${f+1}階層 ― 踏破`,FLOORS[f].p,['先へ進む']);S.floor++;S.battle=0}
+    banner(`第${f+1}階層 踏破！`,'先へ進む');S.floor++;S.battle=0}
   else S.battle=1;
   const pf=(!S.mode&&window.DPLAN)?DPLAN.get(DLV)[f]:null;/* 商人の場所もダンジョンLvごとに決まっている */
-  if(pf?pf.shop[e.guard?1:0]:(f>=4&&Math.random()<.35)){await story('あやしい商人','「おや、こんな所でお客とは。\n　見ていきな。損はさせないよ」',['店に入る']);await shopScreen()}
+  if(pf?pf.shop[e.guard?1:0]:(f>=4&&Math.random()<.35))await shopScreen();
   nextBattle()}
+/* 勝ったときのコイン（前の「戦利品」でコインをえらんだときと同じ数。強欲の大罪なら2回分） */
+function winGold(e){const f=S.floor,one=()=>Math.round((14+f*7)*(e&&e.guard?1.8:1)*(.85+Math.random()*.3));return one()+(sin('greed')?one():0)}
+/* 画面の上に題を流す（止まらない。タップもいらない） */
+function banner(t,sub){try{const o=document.createElement('div');o.className='bnr';o.innerHTML='<div class="bnr-in"></div>';const i=o.firstChild;i.appendChild(pxText(t,{size:16,scale:2.4,color:'#fff6d0',color2:'#ffb030',shadow:'#2a0a00'}));
+  if(sub){const s=pxText(sub,{size:12,scale:1.6,color:'#f0e0ff',shadow:'#000'});s.style.display='block';s.style.margin='4px auto 0';i.appendChild(s)}
+  const st=$('stage');(st||document.body).appendChild(o);setTimeout(()=>o.remove(),1900)}catch(e){}}
 function choiceScreen(title,msg,items,opt={}){const skip=opt.skip===undefined?'えらばない':opt.skip;return new Promise(res=>{const p=$('panel');p.innerHTML='';popIn(p);
   p.appendChild(pxText(title,{size:14,scale:1.6,color:'#ffe080',color2:'#ff9a30'}));if(msg)p.appendChild(pxText(msg,{size:12,scale:1.4,color:'#ddd',maxW:640}));
   const g=document.createElement('div');g.className='grid';p.appendChild(g);
@@ -2297,9 +2328,10 @@ const IAP={on:!!((window.webkit&&window.webkit.messageHandlers&&window.webkit.me
   done(pid,ok){const r=this.cb[pid];delete this.cb[pid];if(r)r(!!ok)},
   owned(ids){let n=0;(ids||[]).forEach(id=>{const m=/\.ch_(\w+)$/.exec(id);if(m&&LS.get('k52_ch_'+m[1])!=='1'){LS.set('k52_ch_'+m[1],'1');n++}});if(n)try{if(META.tab)META.go(META.tab)}catch(e){}},
   ask(){if(this.on)try{if(window.AndroidIAP)AndroidIAP.owned();else window.webkit.messageHandlers.iap.postMessage({owned:1})}catch(e){}}};
+/* 2026-12-12 オーナー「ドットは廃止します」：いつでもイラスト（ドット／イラストの切りかえと「イラスト版」の購入はなくした） */
 const ART={price:0,all:{bg:{},ai:{}},
-  owned(){return LS.get('k52_art_owned')==='1'},
-  mode(){return this.owned()&&LS.get('k52_art')!=='dot'?'art':'dot'}};
+  owned(){return true},
+  mode(){return 'art'}};
 function dotFonts(on){if(!document.getElementById('dotfont')){const l=document.createElement('link');l.id='dotfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=DotGothic16&display=swap';document.head.appendChild(l)}window.__F0=window.__F0||{UIF,JPF,NUMF};const P='"DotGothic16",monospace';
   if(on){UIF=JPF=NUMF=P}else{UIF=__F0.UIF;JPF=__F0.JPF;NUMF=__F0.NUMF}try{for(const k in cardCache)delete cardCache[k]}catch(e){}
   if(on&&document.fonts&&!window.__dotFontP){const l=document.getElementById('dotfont');const css=l&&!l.sheet?new Promise(r=>{l.addEventListener('load',r,{once:true});setTimeout(r,4000)}):Promise.resolve();
@@ -2313,12 +2345,18 @@ function artRefresh(){try{document.querySelectorAll('[data-lbl]').forEach(b=>{if
   else if(S.enemy){const sp=$('enemySprite');if(sp)drawSprite(sp,S.enemy)}}catch(e){}
   try{if(S.enemy)render()}catch(e){}}
 function setArt(m){LS.set('k52_art',m);applyArt(m);artRefresh()}
-function artUI(){let w=document.getElementById('artSw');if(!w){w=document.createElement('div');w.id='artSw';const t=document.querySelector('#game>.top');(t||document.body).appendChild(w);if(t&&!document.getElementById('homeBtn')){const h=document.createElement('button');h.id='homeBtn';h.className='small';h.textContent='ホーム';h.onclick=()=>{try{SFX.click()}catch(e){}META.show('home')};t.insertBefore(h,w)}}
-  const m=ART.mode(),own=ART.owned();
-  w.innerHTML=`<button data-m="dot" class="${m==='dot'?'on':''}">ドット</button><button data-m="art" class="${m==='art'?'on':''}">${own?'':'🔒'}イラスト</button>`;
-  w.querySelectorAll('button').forEach(b=>b.onclick=ev=>{try{SFX.click()}catch(e){}
-    if(ev.shiftKey&&b.dataset.m==='art'&&own){LS.set('k52_art_owned','0');LS.set('k52_art','dot');applyArt('dot');artRefresh();return}
-    if(b.dataset.m==='art'&&!ART.owned())return artShop();setArt(b.dataset.m)})}
+/* 上のバーの右はし：「ホーム」と「リタイア」（2026-12-12 ドット／イラストの切りかえはなくした。リタイアを足した） */
+function artUI(){const t=document.querySelector('#game>.top');if(!t||document.getElementById('homeBtn'))return;
+  const h=document.createElement('button');h.id='homeBtn';h.className='small';lbl(h,'ホーム');h.onclick=()=>{try{SFX.click()}catch(e){}META.show('home')};t.appendChild(h);
+  const r=document.createElement('button');r.id='retireBtn';r.className='small';lbl(r,'リタイア');r.onclick=()=>{try{SFX.click()}catch(e){}retireAsk()};t.appendChild(r)}
+/* リタイア：たしかめてから、今の冒険（または塔・ダンジョン）をやめてホームへ。負けたときと同じあつかい（ここまでの記録・報酬はのこる） */
+function retireAsk(){if(document.getElementById('retireBox')||!META.inRun)return;const d=document.createElement('div');d.id='retireBox';
+  d.innerHTML='<div class="rb-in"><b>リタイアしますか？</b><p>今の冒険をやめて、ホームにもどる。<br>ここまでの記録と報酬はのこる。</p><div class="rb-bt"><button data-a="y">リタイアする</button><button data-a="n">つづける</button></div></div>';
+  document.body.appendChild(d);d.querySelector('[data-a=n]').onclick=()=>{try{SFX.click()}catch(e){}d.remove()};
+  d.querySelector('[data-a=y]').onclick=()=>{try{SFX.click()}catch(e){}d.remove();retire()}}
+function retire(){try{BGM.stop()}catch(e){}try{CHR.on('end')}catch(e){}S.busy=true;hideOverlay();
+  if(S.mode&&window.HUB){S.mode=null;META.inRun=false;META.show('dungeon');return}
+  META.endRun()}
 function artShop(){if(document.getElementById('artShop'))return;const d=document.createElement('div');d.id='artShop';
   const pic=ART.all.bg[(CHARS[SYSK]||{}).img]||Object.values(ART.all.ai)[0];
   d.innerHTML=`<div class="box"><button class="x">×</button>${pic?`<img src="${pic.src}">`:''}<div class="t">イラスト版</div><div class="p">¥${ART.price}</div><button class="buy">購入する</button></div>`;
@@ -2326,10 +2364,13 @@ function artShop(){if(document.getElementById('artShop'))return;const d=document
   d.querySelector('.buy').onclick=()=>{LS.set('k52_art_owned','1');d.querySelector('.box').classList.add('done');d.querySelector('.buy').textContent='解放！';try{SFX.click()}catch(e){}
     setTimeout(()=>{d.remove();setArt('art')},900)}}
 (function(){const st=document.createElement('style');st.textContent=`
-#artSw{margin-left:auto;align-self:center;flex:none;z-index:5;display:flex;border:1px solid #c9a24a;border-radius:20px;overflow:hidden;background:rgba(12,8,20,.82);box-shadow:0 2px 10px rgba(0,0,0,.6)}
-#artSw button{all:unset;cursor:pointer;padding:5px 12px!important;margin:0!important;border:0!important;border-image:none!important;border-radius:0!important;background:none!important;box-shadow:none!important;filter:none!important;min-width:0!important;height:auto!important;font:900 13px ${UIF}!important;color:#bfb3d0!important;letter-spacing:.05em;text-shadow:none!important}
-#artSw button.on{background:linear-gradient(#e8c66a,#a9802c)!important;color:#1a1020!important}
-#artSw button:not(.on):hover{color:#fff}
+#retireBtn{filter:hue-rotate(-50deg) saturate(1.6) brightness(.95)}
+#retireBox{position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;animation:asIn .25s}
+#retireBox .rb-in{width:min(320px,88vw);padding:20px 18px 16px;text-align:center;background:linear-gradient(#2a1838,#120a1c);border:2px solid #c9a24a;border-radius:14px;box-shadow:0 0 40px rgba(0,0,0,.8)}
+#retireBox b{display:block;font-size:22px;color:#ffe08a;text-shadow:0 1px 0 #7a3a08,0 2px 0 #5a2a06,0 3px 0 #2a0610,0 5px 6px #000}
+#retireBox p{font-size:13px;line-height:1.7;color:#e8dcff;margin:10px 0 14px}
+#retireBox .rb-bt{display:flex;gap:10px;justify-content:center}#retireBox .rb-bt button{padding:9px 18px;font-size:15px}
+#retireBox [data-a=y]{background:linear-gradient(#c03040,#6a1020)!important}
 #artShop{position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;animation:asIn .4s}
 #artShop .box{position:relative;width:300px;padding:22px 20px;text-align:center;background:linear-gradient(#24183a,#120c1e);border:2px solid #c9a24a;border-radius:14px;box-shadow:0 0 40px rgba(201,162,74,.35);font-family:${UIF}}
 #artShop img{width:180px;height:180px;object-fit:contain;filter:drop-shadow(0 4px 10px #000)}
@@ -2341,11 +2382,12 @@ function artShop(){if(document.getElementById('artShop'))return;const d=document
 #artShop .done{animation:asDone .9s}
 @keyframes asIn{from{opacity:0}}@keyframes asDone{40%{transform:scale(1.06);box-shadow:0 0 80px #ffe040}}`;document.head.appendChild(st)})();
 /* ===== タイトル・ホーム・ショップ・購入（メタ画面） ===== */
+const PORTRAIT=()=>matchMedia('(max-aspect-ratio:1/1)').matches;
 const HERO={el:null,t:0,
   on(){return !!BGPIC[CHARS[SYSK].img]},
   key(p){if(p==='down')p='hurt';for(const k of [CHR.mo(SYSK,p),CHR.mo(SYSK,'idle'),CHARS[SYSK].img])if(BGPIC[k])return k;return ''},/* えらんだキャラの絵（meta/roster.js） */
   mk(){if(this.el&&this.el.isConnected)return this.el;const d=document.createElement('div');d.id='hero';d.innerHTML='<img>';$('game').appendChild(d);addEventListener('resize',()=>this.place());return this.el=d},
-  place(){const d=this.el;if(!d)return;const p=$('player'),st=$('stage');const gap=p.offsetTop-(st.offsetTop+st.offsetHeight);const h=Math.max(120,Math.min(235,gap+8));d.style.height=h+'px';d.style.width=Math.round(h*240/235)+'px';d.style.top=(p.offsetTop-h+10)+'px'},
+  place(){const d=this.el;if(!d)return;if(PORTRAIT()){d.style.top=d.style.height=d.style.width='';return}/* たて画面は CSS のます目（#portraitCSS）で置く */const p=$('player'),st=$('stage');const gap=p.offsetTop-(st.offsetTop+st.offsetHeight);const h=Math.max(120,Math.min(235,gap+8));d.style.height=h+'px';d.style.width=Math.round(h*240/235)+'px';d.style.top=(p.offsetTop-h+10)+'px'},
   set(p){const d=this.mk(),k=this.key(p),im=d.firstChild;if(k){im.src=BGPIC[k].src;const b=BGPIC[CHR.mo(SYSK,'idle')];im.style.height=(b&&k.startsWith('mo_')?Math.min(1,BGPIC[k].naturalHeight/b.naturalHeight)*100:100)+'%'}d.style.setProperty('--hc',CHARS[SYSK].col);d.className='';void d.offsetWidth;d.className='p-'+p;this.place()},
   show(){const d=this.mk();clearTimeout(this.t);d.style.display=this.on()?'':'none';this.set('idle');this.layout()},
   pose(p,ms){if(!this.on())return;clearTimeout(this.t);this.set(p);if(ms!==0)this.t=setTimeout(()=>this.set('idle'),ms||(p==='hurt'?650:850))},
@@ -2378,24 +2420,41 @@ const EQ={
   rslot(){return this.SL[Math.random()*this.SL.length|0][0]},
   async dropScreen(f,guard){if(Math.random()>(guard?.7:.25))return;let w=[60-3*f,28+f,10+1.5*f,2+.5*f];if(guard)w=[w[0]*.6,w[1],w[2]*2,w[3]*2];
     const r=this.roll(w),it=this.add(this.rslot(),r);try{SFX.upgrade()}catch(e){}if(r>=2)setTimeout(rareFx,300);
-    await story('装備を手に入れた！',`【${this.RN[r]}】${this.name(it)}（${this.sname(it.s)}）\n${this.fmt(this.st(it))}\n\nホームの「育成」で装備できる`,['OK'],{img:this.img(it)})},
+    /* 2026-12-12：止まる画面はやめて、題だけ流す（テンポのため。装備はホームの「育成」で付けられる） */
+    banner('装備を手に入れた！',`【${this.RN[r]}】${this.name(it)}（${this.sname(it.s)}）`);await wait(700)},
   GACHA:{one:150,ten:1500,w:[55,30,12,3]},
   gacha(n){const out=[];for(let i=0;i<n;i++){let r=this.roll(this.GACHA.w);if(n>=10&&i===n-1&&!out.some(x=>x.r>=2)&&r<2)r=2;out.push(this.add(this.rslot(),r))}return out},
   enhance(u,mat){const v=this.inv(),it=v.find(x=>x.u===u),m=v.find(x=>x.u===mat);if(!it||!m||m.u===u||m.s!==it.s||m.r!==it.r||(it.lv||0)>=this.MAXLV||!this.free(mat))return false;it.lv=(it.lv||0)+1;v.splice(v.indexOf(m),1);this.saveInv(v);return true},
   fuse(us){const v=this.inv(),its=us.map(u=>v.find(x=>x.u===u));if(its.length!==3||its.some(x=>!x||!this.free(x.u))||new Set(its.map(x=>x.r)).size!==1||its[0].r>=3)return null;this.saveInv(v.filter(x=>!us.includes(x.u)));return this.add(this.rslot(),its[0].r+1)}
 };
+/* パス（2026-12-12）：買うと「今日から○日」広告なし＋毎日クリスタル。買い足すと日数がのびる。
+   毎日のクリスタルはホームを開いたときに自動で入る（1日1回）。セーブ：k52_pass {m:マンスリーの終わり,y:イヤーの終わり,d:最後にもらった日} */
+const PASS={
+  T:{m:{n:'マンスリーパス',days:30,yen:980,now:300,day:100},y:{n:'イヤーパス',days:365,yen:9800,now:3000,day:100}},
+  st(){let o=null;try{o=JSON.parse(LS.get('k52_pass')||'null')}catch(e){}if(!o||typeof o!=='object')o={};return{m:+o.m||0,y:+o.y||0,d:String(o.d||'')}},
+  save(o){LS.set('k52_pass',JSON.stringify(o))},
+  end(){const o=this.st();return Math.max(o.m,o.y)},
+  on(){return this.end()>Date.now()},
+  left(k){const o=this.st(),e=k?o[k]:this.end();return Math.max(0,Math.ceil((e-Date.now())/864e5))},
+  tag(k){const n=this.left(k);return n?`のこり${n}日`:this.T[k].days+'日'},
+  buy(k){const T=this.T[k],o=this.st();o[k]=Math.max(Date.now(),o[k])+T.days*864e5;this.save(o);META.addCr(T.now);this.daily(true)},
+  daily(quiet){if(!this.on())return 0;const o=this.st(),d=META.today();if(o.d===d)return 0;o.d=d;this.save(o);const n=this.T[o.y>Date.now()?'y':'m'].day;META.addCr(n);
+    if(!quiet)try{HUB.toast(`パスの毎日のクリスタル +${n}（のこり${this.left()}日）`)}catch(e){}return n}};
+window.PASS=PASS;window.NOADS=()=>LS.get('k52_noads')==='1'||PASS.on();
 const META={
   cr(){return +(LS.get('k52_cr')||0)},addCr(n){LS.set('k52_cr',String(Math.max(0,this.cr()+n)));this.top()},
   inRun:false,tab:'home',
   LOGIN:[10,10,20,10,10,20,50],
   SHOP:[
-    {id:'art',n:'イラスト版',ic:'tab_home',pic:true,yen:0,own:()=>ART.owned(),buy:()=>{LS.set('k52_art_owned','1');setArt('art')}},
     {id:'hp',n:'次の冒険 HP+10',ic:'cr_1',cr:30,buy:()=>LS.set('k52_b_hp',String(+(LS.get('k52_b_hp')||0)+10))},
     {id:'gold',n:'次の冒険 コイン+50',ic:'ic_gold',cr:20,buy:()=>LS.set('k52_b_gold',String(+(LS.get('k52_b_gold')||0)+50))},
     {id:'box',n:'宝箱',ic:'ic_gift',cr:100,soon:true}],
+  /* 課金（2026-12-12 オーナー）：キャラの ¥1,100 はやめた（主役は塔で解放・仲間はガチャ）。
+     かわりに「マンスリーパス」「イヤーパス」：広告なし＋毎日クリスタル（PASS。値段と数は仮） */
   PAY:[
-    ...['mahjong','tarot','colors','hana'].map(k=>({get id(){return 'ch_'+k},get n(){return META.chItem(k).n},get ic(){return CHARS[k].img},pid:'jp.gokai.fudatsukai.ch_'+k,yen:1100,own:()=>!META.locked(k),buy:()=>LS.set('k52_ch_'+k,'1')})),
-    {id:'noads',n:'広告なしパック',ic:'ic_noads',yen:480,own:()=>LS.get('k52_noads')==='1',buy:()=>LS.set('k52_noads','1'),wide:true},
+    {id:'pass_m',get n(){return PASS.T.m.n},ic:'cr_3',pid:'jp.gokai.fudatsukai.pass_m',get yen(){return PASS.T.m.yen},wide:true,get tag(){return PASS.tag('m')},buy:()=>PASS.buy('m')},
+    {id:'pass_y',get n(){return PASS.T.y.n},ic:'cr_5',pid:'jp.gokai.fudatsukai.pass_y',get yen(){return PASS.T.y.yen},wide:true,get tag(){return PASS.tag('y')},buy:()=>PASS.buy('y')},
+    {id:'noads',n:'広告なしパック',ic:'ic_noads',yen:480,own:()=>LS.get('k52_noads')==='1',buy:()=>LS.set('k52_noads','1'),wide:true,hide:()=>LS.get('k52_noads')!=='1'},/* 前に買った人のためだけに残す（売り場には出さない） */
     {id:'c1',n:'60',ic:'cr_1',yen:120,buy:()=>META.addCr(60)},
     {id:'c2',n:'330',ic:'cr_2',yen:610,buy:()=>META.addCr(330)},
     {id:'c3',n:'700',ic:'cr_3',yen:1220,buy:()=>META.addCr(700)},
@@ -2462,23 +2521,35 @@ const META={
    fx(){const f=this.el().querySelector('#m-fx');if(!f||f.childElementCount)return;const R=(a,b)=>a+Math.random()*(b-a);
      const add=(k,n,cls,sz)=>{for(let i=0;i<n;i++){const im=document.createElement('img');im.src=this.img(k);im.className=cls;im.style.cssText=`left:${R(-5,100)}%;width:${R(sz[0],sz[1])}px;animation-duration:${R(sz[2],sz[3])}s;animation-delay:${-R(0,sz[3])}s;--dx:${R(-60,60)}px`;f.appendChild(im)}};
      if(this.img('fx_snow'))add('fx_snow',this.isDec()?22:0,'fx-snow',[10,26,9,16]);if(this.img('fx_spark'))add('fx_spark',14,'fx-spark',[14,34,3,6]);if(this.img('fx_card'))add('fx_card',5,'fx-card',[34,60,14,24]);if(this.img('fx_orb'))add('fx_orb',8,'fx-orb',[20,46,8,14])},
-  title(){const m=this.el();m.style.display='';m.className='title';this.top();this.bg('title')},
-  show(t){const m=this.el();m.style.display='';m.classList.remove('title');this.go(t||'home')},
-  hide(){const m=document.getElementById('meta');if(m)m.style.display='none'},
+  /* ホームの音楽（2026-12-12 オーナー「ホームに戻った瞬間ちがう音楽を流して、ちゃんと切れるように」）：
+     タイトル・ホームなどを出したら、ダンジョンの曲を止めてホームの曲。冒険の「つづきから」でダンジョンの曲にもどす */
+  homeBgm(){try{if(BGM.name&&BGM.name!=='home')BGM.prev=BGM.name;BGM.play('home')}catch(e){}},
+  title(){const m=this.el();m.style.display='';m.className='title';this.top();this.bg('title');this.homeBgm()},
+  show(t){const m=this.el();m.style.display='';m.classList.remove('title');this.go(t||'home');this.homeBgm();try{PASS.daily()}catch(e){}},
+  hide(){const m=document.getElementById('meta');if(m)m.style.display='none';
+    try{if(BGM.name==='home'){BGM.stop();if(this.inRun&&BGM.prev)BGM.play(BGM.prev)}BGM.prev=null}catch(e){}},
   go(t){this.tab=t;const m=this.el();m.dataset.tab=t;m.querySelectorAll('.m-page').forEach(p=>p.classList.toggle('on',p.id==='m-'+t));
     m.querySelectorAll('#m-nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===(t==='world'?'home':t)));this.top();this.bg(t);this['r_'+t]()},
    bg(t){const b=this.el().querySelector('.m-bg');const k=t==='title'?'title_bg':t==='world'?'w_'+this.world:t==='gacha'&&this.img('gacha_bg')?'gacha_bg':'home_bg';b.style.backgroundImage=`url(${this.img(k)||this.img('title_bg')})`;b.dataset.t=t},
-   world:null,pickK:null,locked(k){return k!=='trump'&&LS.get('k52_ch_'+k)!=='1'},CH_YEN:1100,chItem(k){const C=CHARS[k];return{id:'ch_'+k,pid:'jp.gokai.fudatsukai.ch_'+k,n:C.n+'（'+C.t+'）',ic:C.img,yen:this.CH_YEN,own:()=>!this.locked(k),buy:()=>LS.set('k52_ch_'+k,'1')}},
+   /* 主役の解放（2026-12-12 オーナー）：エースは最初から。ほかの主役は「道化師の塔」を5階突破するごとに1人ずつ（¥1,100 の購入はやめた）。
+      仲間（主役のうしろのキャラ）はガチャ。前のテスト購入の k52_ch_<テーマ> は見ない */
+   world:null,pickK:null,UNL:{trump:0,mahjong:5,tarot:10,colors:15,hana:20},
+   unlockAt(k){return this.UNL[k]||0},twBest(){try{return HUB.tw().best||0}catch(e){return 0}},
+   locked(k){return LS.get('k52_ch_'+k)!=='1'&&this.twBest()<this.unlockAt(k)},/* 前に買って解放したキャラ（k52_ch_*）はそのまま使える */
+   lockPop(k){const C=CHARS[k],n=this.unlockAt(k),b=this.twBest();
+     return this.pop(`<div class="m-t">${C.n}（${C.t}）</div><img class="m-big s" src="${this.img(C.img)}" alt="" style="filter:grayscale(1) brightness(.5)"><div class="m-note2">道化師の塔の<b>第${n}階</b>を突破すると、${C.n}が使えるようになる<br>（いまの記録：第${b}階）</div><button class="m-buy" data-a="tw">道化師の塔へ</button>`,
+       d=>{d.querySelector('[data-a=tw]').onclick=()=>{this.sfx();d.remove();try{this.p_tower()}catch(e){this.go('dungeon')}}})},
+   chItem(k){return{id:'ch_'+k,n:CHARS[k].n,ic:CHARS[k].img,soon:true,own:()=>!this.locked(k),buy(){}}},
   r_home(){const p=document.getElementById('m-home'),ks=Object.keys(CHARS);let cur=this.inRun?SYSK:(this.homeK||LS.get('k52_char'));if(!CHARS[cur])cur='trump';
      p.innerHTML=`<div class="m-car">${ks.map(k=>{const C=CHARS[k],L=this.locked(k);return `<div class="m-sl${L?' lock':''}" data-k="${k}" style="--c:${C.col}"><div class="m-pic"><img class="m-cim" src="${this.img(C.img)}">${L?`<img class="m-chain" src="${this.img('ic_chain')}">`:''}</div><b>${C.n}</b><i>${C.t}</i></div>`}).join('')}</div><button class="m-arw l" aria-label="まえのキャラ">‹</button><button class="m-arw r" aria-label="つぎのキャラ">›</button><div class="m-dots">${ks.map(()=>'<u></u>').join('')}</div><button class="m-go m-hgo"></button>`;
      const car=p.querySelector('.m-car'),sl=[...car.children],go=p.querySelector('.m-hgo'),aL=p.querySelector('.m-arw.l'),aR=p.querySelector('.m-arw.r');
      const idx=()=>Math.max(0,Math.min(ks.length-1,Math.round(car.scrollLeft/(car.clientWidth||1))));
-     const upd=()=>{const i=idx(),k=ks[i],L=this.locked(k);this.homeK=k;p.querySelectorAll('.m-dots u').forEach((u,j)=>u.classList.toggle('on',j===i));sl.forEach((x,j)=>x.classList.toggle('on',j===i));go.textContent=this.inRun?'つづきから':L?'¥1,100で解放':'このキャラで進む';go.classList.toggle('buy',L&&!this.inRun);aL.style.visibility=i?'':'hidden';aR.style.visibility=i<ks.length-1?'':'hidden'};
+     const upd=()=>{const i=idx(),k=ks[i],L=this.locked(k);this.homeK=k;p.querySelectorAll('.m-dots u').forEach((u,j)=>u.classList.toggle('on',j===i));sl.forEach((x,j)=>x.classList.toggle('on',j===i));go.textContent=this.inRun?'つづきから':L?`塔の第${this.unlockAt(k)}階で解放`:'このキャラで進む';go.classList.toggle('buy',L&&!this.inRun);aL.style.visibility=i?'':'hidden';aR.style.visibility=i<ks.length-1?'':'hidden'};
      const to=(i,sm)=>{i=Math.max(0,Math.min(ks.length-1,i));car.scrollTo({left:i*car.clientWidth,behavior:sm?'smooth':'instant'});if(!sm)upd()};
      let tm;car.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(upd,70)},{passive:true});
      aL.onclick=()=>{this.sfx();to(idx()-1,1)};aR.onclick=()=>{this.sfx();to(idx()+1,1)};
      p.querySelectorAll('.m-dots u').forEach((u,j)=>u.onclick=()=>to(j,1));
-     const pick=k=>{if(this.locked(k)){const x=sl[ks.indexOf(k)];x.classList.remove('rattle');void x.offsetWidth;x.classList.add('rattle');const it=this.chItem(k);setTimeout(()=>this.confirm(it),420);return}this.world=k;this.go('world')};
+     const pick=k=>{if(this.locked(k)){const x=sl[ks.indexOf(k)];x.classList.remove('rattle');void x.offsetWidth;x.classList.add('rattle');setTimeout(()=>this.lockPop(k),420);return}this.world=k;this.go('world')};
      sl.forEach(x=>x.querySelector('.m-pic').onclick=()=>{this.sfx();pick(x.dataset.k)});
      go.onclick=()=>{this.sfx();if(this.inRun){this.hide();return}pick(ks[idx()])};
      to(ks.indexOf(cur),0);requestAnimationFrame(()=>to(ks.indexOf(cur),0))},
@@ -2768,21 +2839,8 @@ META.css=function(){const st=document.createElement('style');st.textContent=`
 #m-world{justify-content:safe center}
 @media (max-height:800px) and (min-aspect-ratio:1/1){#meta .m-wr{max-width:min(54vw,620px);border-width:24px!important;border-image-width:24px!important}#m-world .m-name{font-size:36px}.m-catch{margin:0 0 4px;font-size:14px}.m-who{font-size:12.5px;line-height:1.6}.m-sec{margin:6px 0 4px}.m-abn{font-size:18px}.m-abd{font-size:12px;line-height:1.55}.m-demo{margin-top:6px;padding:5px 8px 7px}.dm-top{margin-bottom:4px}.dm-c{width:38px;height:52px}.dm-c i{font-size:22px}#meta .m-wr .m-go{margin-top:8px;padding:9px 56px!important;font-size:19px!important}}
 
-#meta .m-wr,#meta .m-wr *{font-family:"DotGothic16","Hiragino Sans",monospace!important;-webkit-font-smoothing:none;font-smooth:never}
-#m-world .m-name span{font-weight:400;letter-spacing:.1em;color:#ffe066;text-shadow:3px 0 0 #7a3a08,0 3px 0 #7a3a08,3px 3px 0 #7a3a08,-3px 0 0 #2a0610,0 -3px 0 #2a0610,6px 6px 0 #2a0610,0 0 18px color-mix(in srgb,var(--c) 70%,transparent)}
-.m-catch{font-style:normal!important;font-weight:400!important;text-shadow:2px 2px 0 #000!important}
-.m-who,.m-abd,.dm-cap{font-weight:400!important;text-shadow:2px 2px 0 #000!important;letter-spacing:.04em}
-.m-sec{font-weight:400!important;text-shadow:2px 2px 0 #000}.m-sec::before,.m-sec::after{height:2px!important;background:repeating-linear-gradient(90deg,#d9a640 0 4px,transparent 4px 8px)!important}
-.m-abn{font-weight:400!important;color:#ffe066!important;text-shadow:2px 0 0 #7a3a08,0 2px 0 #7a3a08,2px 2px 0 #2a0610,4px 4px 0 #000!important}
-.m-suits em{font-weight:400!important;border-radius:0!important;border:2px solid #d9a640!important;box-shadow:2px 2px 0 #000;background:#2a1440!important}
-.m-wtag span{font-weight:400!important;clip-path:none!important;border-radius:0!important;box-shadow:2px 2px 0 #000;padding:2px 10px!important}
-.dm-top b{font-weight:400!important;border-radius:0!important;box-shadow:2px 2px 0 #000}
-.m-demo{border-radius:0!important;border:2px solid #d9a640!important;box-shadow:inset 0 0 0 2px #000}
-.dm-c{border-radius:2px!important;border:2px solid #000}.dm-c b{font-weight:400!important}
-.dm-t{font-weight:400!important;text-shadow:3px 3px 0 #600,-2px -2px 0 #000,0 0 10px #ff8000!important}
-.dm-d{font-style:normal!important;font-weight:400!important;text-shadow:3px 3px 0 #000,0 0 8px #f40!important}
-#meta .m-wr .m-go{font-weight:400!important;border-radius:0!important;box-shadow:0 4px 0 #6a4008,4px 4px 0 #000!important}
-`;document.head.appendChild(st);if(!document.getElementById('dotfont')){const l=document.createElement('link');l.id='dotfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=DotGothic16&display=swap';document.head.appendChild(l)}};
+/* 2026-12-12 オーナー「ドットは廃止」：ここにあったドットの文字（DotGothic16）と四角いドット風の飾りはやめた。文字はゲーム全体の書体（UIF）にそろう */
+`;document.head.appendChild(st)};
 
 Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Object.assign(ART.all.ai,AIPIC);applyArt(ART.mode());META.css();META.title();if(IAP.on){META.PAY.forEach(x=>{if(x.yen!=null&&!x.pid)x.soon=true});IAP.ask()}});
 </script>
@@ -2802,16 +2860,69 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 <script src="meta/ops.js"></script>
 <script>/*FIT_GAME 2026-12-09: whole dungeon screen fits one screen, no scrolling*/
 (function(){const g=document.getElementById('game');if(!g)return;let z=1,busy=false;
-const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,w=Math.max(g.scrollWidth,r.width/z);
- const nz=Math.max(.45,Math.min(1,(innerHeight-2)/h,innerWidth/w));if(Math.abs(nz-z)>.008){z=nz;g.style.zoom=z.toFixed(3)}
- document.documentElement.style.overflow=z<1?'hidden':'';requestAnimationFrame(()=>busy=false)};
+/* 2026-12-12：たて画面は「幅420の画面」として大きさを決める（前は一度小さくなると、中身が減っても大きくもどらなかった） */
+/*   たて画面の #game は幅420で固定（#portraitCSS）なので、大きさを変えても並びは変わらない（ゆれない） */
+const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,pt=matchMedia('(max-aspect-ratio:1/1)').matches,w=pt?420:Math.max(g.scrollWidth,r.width/z);
+ const nz=Math.max(.45,Math.min(pt?1.35:1,(innerHeight-2)/h,innerWidth/w));if(Math.abs(nz-z)>.008){z=nz;g.style.zoom=z.toFixed(3)}
+ document.documentElement.style.overflow=(z<1||pt)?'hidden':'';setTimeout(()=>busy=false,0)};
 g.style.minHeight='0';new ResizeObserver(fit).observe(g);addEventListener('resize',fit);setInterval(fit,700);fit()})();
 </script>
 <style>#meta{zoom:.88}</style>
 
+<style id="portraitCSS">
+/* たて画面のバトル（2026-12-12 オーナー「敵の枠は小さく、敵はフィットするくらい大きく」「主役をでかく」「主役の隣が空いている→そこにカードを入れて大きく」）
+   ます目：上のバー／敵の枠（全幅）／左：主役（大きく）・右：役と計算・能力・手札（2段）／体力／ボタン。説明文（#help）はたて画面では出さない（図鑑・あそびかたで見られる） */
+@media (max-aspect-ratio:1/1){
+#game{display:grid!important;width:420px!important;max-width:none!important;min-height:0!important;box-sizing:border-box;margin:0 auto!important;grid-template-columns:40% minmax(0,1fr);column-gap:4px;row-gap:3px;align-content:start;padding:5px!important}
+#game>*{min-width:0}
+#game>.top{grid-column:1/-1;grid-row:1;gap:2px;justify-content:center;align-items:center}
+#game>.top #floorInfo{line-height:0;margin-right:2px}
+#game>.top #floorInfo canvas{zoom:.78}
+#game>.top #relics:empty{display:none}
+#game>.top button.small{padding:0 1px!important;min-height:28px!important;margin:0!important;border-width:0 13px!important;border-image-width:0 13px!important}
+#game>.top button.small canvas{zoom:.56}
+#stage{grid-column:1/-1;grid-row:2;height:272px!important}
+#stage:not(.multi) .f-spr{width:226px!important;height:226px!important}
+#stage:not(.multi) .f-wrap{bottom:32px}
+#stage.multi .f-spr{width:150px!important;height:150px!important}
+/* 敵の名前が長くても体力の数字がはみ出さないように（名前は小さめ・ゲージは縮む） */
+#enemyInfo{gap:4px!important}
+#enemyInfo .f-name{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
+#enemyInfo .gn{font-size:15px!important}
+#enemyInfo .bar{min-width:110px!important;flex:1 1 110px}
+#enemyInfo .f-hpt{flex:none;zoom:.85}
+#hero{grid-column:1;grid-row:3/6;position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;min-height:240px;align-self:stretch;z-index:1!important}
+#hero img{position:absolute!important;left:-6px;bottom:0;height:min(100%,330px)!important;width:auto;max-width:150%;object-fit:contain;object-position:0 100%}/* 右はしは手札の下にもぐる（手札が上） */
+#hero::before{left:6%;right:6%}
+#center{grid-column:2;grid-row:3;min-height:100px!important;gap:2px!important}
+#playRow{min-height:62px!important;gap:3px!important;flex-wrap:nowrap}
+#playRow .card{width:44px!important;height:62px!important}
+#ability{grid-column:2;grid-row:4;min-height:0!important;gap:2px!important;zoom:.7;position:relative;z-index:6}
+#hand{grid-column:2;grid-row:5;gap:5px!important;padding-top:8px!important;min-height:0!important;align-content:flex-start;z-index:6}
+#hand .card{width:56px!important;height:79px!important}
+#log{grid-column:1/-1;grid-row:6;min-height:0!important}
+#player{grid-column:1/-1;grid-row:7}
+#preview{grid-column:1/-1;grid-row:8;min-height:0!important}
+/* 下のボタン：攻撃・（こいこい）・引き直す を1列に。数字順・マーク順は右はしに2段で小さく */
+#game>.btns{grid-column:1/-1;grid-row:9;display:grid!important;grid-template-columns:auto auto auto auto;grid-template-rows:auto auto;gap:2px 3px;align-items:center;justify-content:center}
+#game>.btns button{margin:0!important}
+#game>.btns button canvas{zoom:.64}
+#playBtn{grid-column:1;grid-row:1/3}#koiBtn{grid-column:2;grid-row:1/3}#discardBtn{grid-column:3;grid-row:1/3}#sortRank{grid-column:4;grid-row:1}#sortSuit{grid-column:4;grid-row:2}
+#playBtn,#discardBtn,#koiBtn{min-height:46px!important;padding:2px 2px!important;border-width:0 20px!important;border-image-width:0 20px!important}
+#game>.btns button.small{min-height:23px!important;padding:0 1px!important;border-width:0 11px!important;border-image-width:0 11px!important}
+#game>.btns button.small canvas{zoom:.46}
+#preview canvas{zoom:.8}
+#help{display:none!important}
+.bubble.pt{transform:none;max-width:62%}
+.bubble.pt:after{left:-11px;bottom:auto;top:16px;border-top-color:transparent;border-right-color:inherit}
+}
+/* 画面の切りかえ：暗くしてから変える（stageFade）・題を流す（banner） */
+#stFade{position:absolute;inset:0;z-index:40;background:#05030a;opacity:0;pointer-events:none}
+.bnr{position:absolute;left:0;right:0;top:34%;z-index:45;display:flex;justify-content:center;pointer-events:none;animation:bnrIn 1.9s ease both}
+.bnr-in{padding:8px 26px 10px;text-align:center;background:linear-gradient(90deg,transparent,rgba(10,4,18,.88) 18%,rgba(10,4,18,.88) 82%,transparent);border-top:2px solid rgba(255,200,90,.75);border-bottom:2px solid rgba(255,200,90,.75)}
+@keyframes bnrIn{0%{opacity:0;transform:translateX(40px)}14%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
+</style>
 <style id="dotModeCSS">
-/* enemy area: taller on phones (portrait) in both modes */
-@media (max-aspect-ratio:1/1){#stage{height:400px!important}}
 /* dot mode: bigger enemies */
 body.dotmode .f-spr{width:240px!important;height:240px!important;image-rendering:pixelated}
 body.dotmode #stage.multi .f-spr{width:176px!important;height:176px!important}
@@ -2826,8 +2937,14 @@ body.dotmode .f-info{background:rgba(8,4,16,.82)!important;border-top:2px solid 
 /* dot mode: every DOM text in the pixel font, no fake bold, no smoothing */
 body.dotmode,body.dotmode *{font-family:"DotGothic16",monospace!important;font-synthesis:none;-webkit-font-smoothing:none}
 </style>
-<style id="uiFontCSS">button,h1,h2,h3,.gn{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif}
-body.dotmode #meta,body.dotmode #meta *:not(.m-wr):not(.m-wr *),body.dotmode button,body.dotmode button *,body.dotmode .gn,body.dotmode h1,body.dotmode h2,body.dotmode h3{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif!important;-webkit-font-smoothing:antialiased}</style>
+<style id="uiFontCSS">
+/* 書体（2026-12-12）：画面の文字はぜんぶ Reggae One（角がとがった太字）。太さは1種類なので太字のまねはしない */
+body,body *,button,input,select,textarea{font-family:"Reggae One","Hiragino Sans","Yu Gothic","Meiryo",sans-serif!important;font-synthesis:none}
+/* 立体感：見出し・名前・ボタン・数字は、字の下に色を重ねて厚みを出す */
+#meta .m-t,#meta h2,#meta h3,.m-sl b,.t-nm b,.g-tt b,#m-world .m-name span,.gn,.m-abn,.rk2-t,.dg-t b,.cd-wh b,.h-ch b,.h-best b,.h-rec b,.h-pw b,.t-stats b,#meta .m-lb,#meta .m-go,#meta .m-buy,#meta .m-hgo{
+  text-shadow:0 1px 0 rgba(0,0,0,.55),0 2px 0 rgba(0,0,0,.6),0 3px 0 rgba(0,0,0,.7),-1px -1px 0 #120818,1px -1px 0 #120818,-1px 1px 0 #120818,1px 1px 0 #120818,0 5px 8px rgba(0,0,0,.7)!important}
+.m-sl b,.t-nm b,#m-world .m-name span{text-shadow:0 1px 0 color-mix(in srgb,var(--c,#c80) 60%,#000),0 2px 0 color-mix(in srgb,var(--c,#c80) 45%,#000),0 3px 0 color-mix(in srgb,var(--c,#c80) 30%,#000),0 4px 0 #1a0610,0 5px 0 #1a0610,-1px -1px 0 #1a0610,1px -1px 0 #1a0610,-1px 1px 0 #1a0610,0 0 18px color-mix(in srgb,var(--c,#c80) 60%,transparent),0 8px 10px rgba(0,0,0,.7)!important}
+</style>
 <style id="homeCarCSS">
 /* home: one big character per screen, swipe to choose */
 #meta #m-home.on{display:block;padding:0!important;overflow:hidden}
@@ -2907,10 +3024,11 @@ body.dotmode #meta,body.dotmode #meta *:not(.m-wr):not(.m-wr *),body.dotmode but
 .g-card.q2{box-shadow:0 0 10px var(--rc)}.g-card.q3{box-shadow:0 0 18px var(--rc);animation:gIn .45s both,tShine 2s ease-in-out infinite .5s}
 @keyframes gIn{from{opacity:0;transform:scale(.3) rotateY(90deg)}}
 </style>
-<script id="uiFontJS">(function(){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&display=swap';
+<script id="uiFontJS">(function(){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Reggae+One&display=swap';
 const css=new Promise(r=>{l.addEventListener('load',r,{once:true});l.addEventListener('error',r,{once:true});setTimeout(r,5000)});document.head.appendChild(l);
-css.then(()=>{if(!document.fonts)return;const t=[...new Set([...document.scripts].map(x=>x.text.replace(/data:[^"'`]+/g,'')).join('').match(/[^\x00-\x7f]/g)||[])].join('')+'0123456789+-%';
-return Promise.all(['500','700','800'].map(w=>document.fonts.load(w+' 16px "Shippori Mincho B1"',t)))}).then(()=>{if(document.body.classList.contains('dotmode'))return;
+/* 書体が届いたら、もう描いてある文字の絵（カード・ボタンなど）を描きなおす */
+css.then(()=>{if(!document.fonts)return;const t=[...new Set([...document.scripts].map(x=>x.text.replace(/data:[^"'`]+/g,'')).join('').match(/[^\x00-\x7f]/g)||[])].join('')+'0123456789+-%ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+return document.fonts.load('16px "Reggae One"',t)}).then(()=>{
 try{for(const k in cardCache)delete cardCache[k]}catch(e){}try{artRefresh()}catch(e){}try{setHelp()}catch(e){}try{renderHand&&renderHand()}catch(e){}},()=>{})})();</script>
 </body>
 </html>
