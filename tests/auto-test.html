@@ -252,11 +252,19 @@ async function run(){
   await T('はじめの姿のセーブ（"base"）が残っていても、主役でバトルが始まる',async()=>{const tb=Date.now();lss('k52_v_hana','base');lss('k52_v_tarot','base');
     await fightStart('hana');const a=E('CHR.cur("hana").id')==='T5'&&!E('CHR.sig("hana")');await fightEnd();await fightStart('tarot');const b=E('CHR.cur("tarot").id')==='S4'&&!E('CHR.sig("tarot")');await fightEnd();
     lsd('k52_v_hana');lsd('k52_v_tarot');const e=errs(tb);return[a&&b&&!e.length&&!E('META.inRun'),`花札 ${a?'ミナモ○':'✕'}・タロット ${b?'フール○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
-  /* 2026-12-13 オーナー「麻雀は手牌12枚・横1列」「作った曲を割り振って」 */
-  await T('麻雀：手牌12枚（ほかは8枚）・横1列（body.sysmj）・曲はファイルで鳴る（各界の曲）',async()=>{const tb=Date.now();await fightStart('mahjong');
+  /* 2026-12-13 オーナー「麻雀は1個消して 3・3・3・2＝11枚。役満は全部3332で」「1階層1戦・5階層ごとにボス」 */
+  await T('麻雀：手牌11枚（ほかは8枚）・横1列（body.sysmj）・曲はファイルで鳴る（各界の曲）',async()=>{const tb=Date.now();await fightStart('mahjong');
     const n=E('S.hand.length'),mj=D().body.classList.contains('sysmj');await sleep(1500);const bk=E('BGMF.key(BGM.name)'),src=E('!!BGM.src||!!muted');await fightEnd();
     await fightStart('trump');const n2=E('S.hand.length'),mj2=D().body.classList.contains('sysmj');await fightEnd();const M=await (await fetch('../data/bgm/bgm.json',{cache:'no-store'})).json();
-    const e=errs(tb);return[n>=12&&mj&&n2>=8&&n2<n&&!mj2&&/^(boss|road|final)_?/.test(bk)&&src&&Object.keys(M).length>=13&&!e.length,`麻雀 ${n}枚・トランプ ${n2}枚・曲 ${bk} ${src?'○':'✕'}・bgm.json ${Object.keys(M).length}曲${e.length?'・エラー：'+errTxt(e):''}`]});
+    const e=errs(tb);return[n===11&&mj&&n2>=8&&n2<n&&!mj2&&/^(boss|road|final)_?/.test(bk)&&src&&Object.keys(M).length>=13&&!e.length,`麻雀 ${n}枚・トランプ ${n2}枚・曲 ${bk} ${src?'○':'✕'}・bgm.json ${Object.keys(M).length}曲${e.length?'・エラー：'+errTxt(e):''}`]});
+  await T('麻雀の役：11枚の 3・3・3・2 で和了・役満（説明の例がぜんぶその役になる）／形がちがうと役なし',()=>{
+    const r=E(`(()=>{const M=SYSTEMS.mahjong,c=a=>a.map(([r,s])=>({r,s}));const bad=Object.entries(YKINFO).filter(([k])=>k!=='tenho').filter(([k,v])=>!M.classify(c(v[1])).includes(k)).map(([k])=>k);
+      const ag=M.classify(c([[1,0],[2,0],[3,0],[4,1],[5,1],[6,1],[7,2],[8,2],[9,2],[5,3],[5,3]])).includes('agari');const no=M.classify(c([[1,0],[2,0],[4,0],[4,1],[5,1],[6,1],[7,2],[8,2],[9,2],[5,3],[6,3]])).length;
+      return{bad,ag,no,n:Object.keys(YKINFO).length,deck:SYSTEMS.mahjong.deck?SYSTEMS.mahjong.deck().length:0}})()`);
+    return[!r.bad.length&&r.ag&&!r.no&&r.n>=8&&r.deck===136,`役満の例 ${r.n}こ（ちがう：${r.bad.join(',')||'なし'}）・和了 ${r.ag?'○':'✕'}・形ちがい ${r.no}役・山 ${r.deck}枚`]});
+  await T('1階層＝1戦・5階層ごとに主（5・10階）・15階にラスボス／地図もそう出る',async()=>{const g=E('[0,1,2,3,4,5,8,9,13,14].map(isGuardFloor).join()');W.MAP.pop(1,false);await sleep(400);
+    const rows=D().querySelectorAll('#mpModal .mp-row').length,gf=D().querySelectorAll('#mpModal .mp-row.gf').length,ar=D().querySelectorAll('#mpModal .mp-ar').length,img=D().querySelectorAll('#mpModal img.mp-cv').length;const m=D().getElementById('mpModal');if(m)m.remove();
+    return[g==='false,false,false,false,true,false,false,true,false,true'&&rows===15&&gf===3&&!ar&&img>=15,`主の階 ${g}・地図 ${rows}行（主 ${gf}・絵 ${img}）`]});
   if(false)await T('ツキ：こいこい → ダメージなしでためる → 勝負で×3 → 敵の番に体力が減ると消える',async()=>{const tb=Date.now();lss('k52_v_hana','base');await fightStart('hana');const S=E('S'),out=[];
     let y=pickYaku();if(!y)return[false,'役がない'];selectCards(y);E('S.block=9999');const eh=S.enemy.curhp;D().getElementById('koiBtn').click();await idle();
     const a=S.koi===1&&S.enemy.curhp===eh;out.push(`こいこい：${S.koi}回・敵の体力 ${eh}→${S.enemy.curhp}`);

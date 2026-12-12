@@ -613,14 +613,12 @@ async function attackAnim(e,big){if(dotLive(e)){const act=$('enemyAct');e._da={m
   else{await tw(act,'translateY(-10px) scale(.92,1.06)',170,2);await tw(act,'translateY(26px) scale(1.25)',100,2)}
   window.GFX&&GFX.enemyHit(e,big);
   act.style.transition='transform .2s ease-in-out';act.style.transform=''}
-async function deathAnim(e){if(dotLive(e)){const act=$('enemyAct'),sp=$('enemySprite');act.style.transition='';act.style.transform='';for(let i=0;i<4;i++){act.style.filter=i%2?'':'brightness(0) invert(1)';await wait(70)}act.style.filter='';e._da={m:'die',t0:performance.now()};await wait(170*4+180);if(e.guard||e.boss){disintegrate(sp,'up');return}act.style.transition='opacity .45s ease-in';act.style.opacity='0';await wait(470);sp.style.visibility='hidden';return}const act=$('enemyAct'),sp=$('enemySprite');act.style.transition='';act.style.transform='';
+/* 2026-12-13 オーナー「塵になって消えるのはドットっぽくて嫌。どんどん薄れていった方がいい」：倒れた敵は 白く光ったあと、ゆっくり薄れて消える（主・ボスは長め）。前の 爆発・溶ける・崩れる・塵 はやめた */
+async function deathAnim(e){const act=$('enemyAct'),sp=$('enemySprite');act.style.transition='';act.style.transform='';
   for(let i=0;i<4;i++){act.style.filter=i%2?'':'brightness(0) invert(1)';act.style.transform=`translateX(${i%2?-5:5}px)`;await wait(80)}act.style.filter='';act.style.transform='';
-  const d=DEATH[e.fam]||'dissolve';
-  if(d==='explode'){for(let i=0;i<5;i++){const r=sp.getBoundingClientRect();const fake={getBoundingClientRect:()=>({left:r.left+Math.random()*r.width*.7,top:r.top+Math.random()*r.height*.7,width:20,height:20})};burst(fake,[2,2,0],12);flash('rgba(255,200,80,.35)');shake(8);SFX.hit(200,i);await wait(110)}disintegrate(sp,'out')}
-  else if(d==='melt'){act.style.transition='transform .9s ease-in-out,filter .9s ease-in-out';act.style.transformOrigin='50% 100%';act.style.transform='scale(1.5,.05)';act.style.filter='brightness(.6)';await wait(950);sp.style.visibility='hidden'}
-  else if(d==='crumble')disintegrate(sp,'fall');
-  else if(d==='fade'){act.style.transition='transform 1s ease-in-out,opacity 1s ease-in-out,filter 1s ease-in-out';act.style.transform='translateY(-50px) scale(1.1)';act.style.opacity='0';act.style.filter='brightness(2.2)';await wait(1000);sp.style.visibility='hidden'}
-  else disintegrate(sp,'up')}
+  const ms=e&&e.boss?1900:e&&e.guard?1500:1100;void act.offsetWidth;
+  act.style.transition=`opacity ${ms}ms ease-in,filter ${ms}ms ease-in,transform ${ms}ms ease-out`;act.style.opacity='0';act.style.filter='brightness(1.5) saturate(.5) blur(1px)';act.style.transform='translateY(6px) scale(.98)';
+  await wait(ms+40);sp.style.visibility='hidden'}
 function resetAct(){const a=$('enemyAct');a.style.transition='';a.style.transform='';a.style.opacity='';a.style.filter=''}
 const SY=fn=>{fn(x=>x);fn(x=>64-x)};
 const ELC={fire:{p:'#c83a28',s:'#f0a040',a:'#ffd860',e:'#ffef80'},ice:{p:'#3a90d8',s:'#c8f0ff',a:'#2a4ab0',e:'#a8ffff'},thunder:{p:'#d0a820',s:'#6a4ab0',a:'#fff070',e:'#ffffa0'},
@@ -1480,6 +1478,12 @@ const MJN='一二三四五六七八九',HONOR=['東','南','西','北','白','�
 const MJ_ID=x=>x.s*10+x.r,MJ_YAO=x=>x.s===3||(x.s<3&&(x.r===1||x.r===9)),MJ_GREEN=x=>(x.s===2&&[2,3,4,6,8].includes(x.r))||(x.s===3&&x.r===6);
 const mjSet=b=>b.length===3&&(same(b,MJ_ID)&&b[0].s<=3||(same(b,x=>x.s)&&b[0].s<3&&consec(b.map(x=>x.r))&&new Set(b.map(x=>x.r)).size===3));
 function mjDone(a){if(a.length!==5)return false;for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)if(MJ_ID(a[i])===MJ_ID(a[j])&&mjSet(a.filter((_,t)=>t!==i&&t!==j)))return true;return false}
+/* 2026-12-13 オーナー「役満は全部 3・3・3・2 の形（11枚）」：11枚を 面子3つ（刻子か順子）＋雀頭1つ に分ける。分け方をぜんぶ返す（[{p:雀頭のid, m:[{k:1刻子/0順子, id}]}]） */
+function mj3332(a){if(a.length!==11)return[];const g={};a.forEach(x=>{const i=MJ_ID(x);g[i]=(g[i]||0)+1});const out=[];
+  const rec=(c,ms,p)=>{const ks=Object.keys(c).filter(i=>c[i]>0).map(Number).sort((x,y)=>x-y);if(!ks.length){if(ms.length===3)out.push({p,m:ms.slice()});return}if(ms.length>=3)return;const i=ks[0];
+    if(c[i]>=3){c[i]-=3;ms.push({k:1,id:i});rec(c,ms,p);ms.pop();c[i]+=3}
+    if(i<30&&i%10<=7&&c[i+1]>0&&c[i+2]>0){c[i]--;c[i+1]--;c[i+2]--;ms.push({k:0,id:i});rec(c,ms,p);ms.pop();c[i]++;c[i+1]++;c[i+2]++}};
+  for(const pk of Object.keys(g).map(Number))if(g[pk]>=2){const c={...g};c[pk]-=2;rec(c,[],pk)}return out}
 /* 役満のキー（出すたびに GFX.yakuman で専用カットイン。条件の説明は YKINFO／openYakuman） */
 const YKM=['kokushi','suanko','daisangen','tsuiso','ryuiso','chinroto','daisushi','sukantsu','churen','tenho'];
 const HANA=[null,{m:'松',c:['k','r','x','x'],rb:'aka'},{m:'梅',c:['t','r','x','x'],rb:'aka'},{m:'桜',c:['k','r','x','x'],rb:'aka'},{m:'藤',c:['t','r','x','x'],rb:'red'},{m:'菖蒲',c:['t','r','x','x'],rb:'red'},{m:'牡丹',c:['t','r','x','x'],rb:'ao'},
@@ -1489,11 +1493,11 @@ const SYSTEMS={
  trump:{H:HANDS,deck(){const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});return d},chip:c=>c.r===14?11:Math.min(c.r,10),high:c=>c.r>=11&&c.r<=13,first:c=>c.r===14,
    up:c=>c.r<14?Math.min(14,c.r+2):0,label:c=>`${SUITN[c.s]}の${rname(c.r)}`},
  mahjong:{H:{one:H_('単騎',5,1,0),toitsu:H_('対子',10,2,1,'pair'),shun:H_('順子',22,3,2,'straight'),nitoi:H_('二対子',20,2,2,'pair'),kotsu:H_('刻子',30,3,3),sanshoku:H_('三色同刻',32,3,3),
-     sangen:H_('三元牌',40,4,4),pinfu:H_('平和',40,4,4,'straight'),chinitsu:H_('清一色',35,4,5,'flush'),toitoi:H_('対々和',50,5,6,'pair'),chinpin:H_('清一平和',70,6,7,'flush'),ikki:H_('一気通貫',90,7,8,'straight'),tsuiso:H_('字一色',130,9,9,'flush'),
-     /* 役満（5枚の役。どれも lv9。下ほど珍しく強い。何回でも専用カットインが出る → YKM・GFX.yakuman） */
+     sangen:H_('三元牌',40,4,4),pinfu:H_('平和',40,4,4,'straight'),chinitsu:H_('清一色',35,4,5,'flush'),toitoi:H_('対々和',50,5,6,'pair'),chinpin:H_('清一平和',70,6,7,'flush'),ikki:H_('一気通貫',90,7,8,'straight'),agari:H_('和了',100,8,8),tsuiso:H_('字一色',130,9,9,'flush'),
+     /* 役満（11枚＝3・3・3・2 の役。どれも lv9。下ほど珍しく強い。何回でも専用カットインが出る → YKM・GFX.yakuman）。和了＝役満でない 3・3・3・2 */
      chinroto:H_('清老頭',140,9,9,'pair'),daisushi:H_('大四喜',140,10,9),daisangen:H_('大三元',150,10,9),ryuiso:H_('緑一色',150,10,9,'flush'),suanko:H_('四暗刻',160,11,9,'pair'),
      kokushi:H_('国士無双',170,11,9),churen:H_('九蓮宝燈',180,12,9,'flush'),tenho:H_('天和',190,12,9),sukantsu:H_('四槓子',200,13,9,'pair')},
-   deck(){const d=[];for(let k=0;k<2;k++)for(let s=0;s<3;s++)for(let r=1;r<=9;r++)d.push({r,s});for(let k=0;k<3;k++)for(let r=1;r<=7;r++)d.push({r,s:3});return d},
+   deck(){const d=[];for(let k=0;k<4;k++)for(let s=0;s<3;s++)for(let r=1;r<=9;r++)d.push({r,s});for(let k=0;k<4;k++)for(let r=1;r<=7;r++)d.push({r,s:3});return d},/* 2026-12-13：本物と同じ 1種4枚・136枚（刻子3つの役満がつくれるように） */
    chip:c=>c.s===3?10:c.r,high:c=>c.s===3,first:c=>c.s<3&&c.r===1,up:c=>c.s<3&&c.r<9?Math.min(9,c.r+2):0,
    label:c=>c.s===3?HONOR[c.r-1]+'（字牌）':MJN[c.r-1]+['萬','筒','索'][c.s],
    classify(a){const n=a.length,id=x=>x.s*10+x.r,num=a.every(x=>x.s<3),k=[];
@@ -1501,21 +1505,26 @@ const SYSTEMS={
      if(n===1)k.push('one');if(pair(a))k.push('toitsu');
      if(n===3){if(trip(a))k.push('kotsu');if(run(a))k.push('shun');if(a.every(x=>x.s===3&&x.r>=5)&&new Set(a.map(x=>x.r)).size===3)k.push('sangen');if(num&&same(a,x=>x.r)&&new Set(a.map(x=>x.s)).size===3)k.push('sanshoku')}
      if(n===4){const g={};a.forEach(x=>g[id(x)]=(g[id(x)]||0)+1);const v=Object.values(g);if(v.length===2&&v[0]===2&&v[1]===2)k.push('nitoi')}
-     if(n===5){const g={};a.forEach(x=>g[id(x)]=(g[id(x)]||0)+1);const keys=Object.keys(g),v=Object.values(g).sort((p,q)=>q-p),hon=a.every(x=>x.s===3),nr=r=>a.filter(x=>x.r===r).length;let done=false;
+     if(n===5){const g={};a.forEach(x=>g[id(x)]=(g[id(x)]||0)+1);const keys=Object.keys(g);
        for(const pk of keys){if(g[pk]<2)continue;const rest=[...a];let rm=0;for(let i=rest.length-1;i>=0&&rm<2;i--)if(id(rest[i])==pk){rest.splice(i,1);rm++}
-         if(trip(rest)){done=true;k.push(hon?'tsuiso':rest[0].s<3?'suanko':'toitoi')}if(run(rest)){done=true;k.push(same(a,x=>x.s)?'chinpin':'pinfu')}}
-       if(num&&same(a,x=>x.s)){k.push('chinitsu');if(new Set(a.map(x=>x.r)).size===5&&consec(a.map(x=>x.r)))k.push('ikki');if(nr(1)===2&&nr(9)===2)k.push('churen')}
-       /* 役満（字一色・四暗刻は上の刻子＋対子の判定、九蓮宝燈は清一色の中で決まる） */
-       if(v[0]>=4)k.push('sukantsu');
-       if(hon&&a.every(x=>x.r>=5)&&v.join()==='3,1,1')k.push('daisangen');
-       if(hon&&a.every(x=>x.r<=4)&&v.length===4&&nr(1)===2)k.push('daisushi');
-       if(done&&a.every(MJ_GREEN))k.push('ryuiso');
-       if(num&&a.every(x=>x.r===1||x.r===9)&&v[0]>=2&&v[1]>=2)k.push('chinroto')}
+         if(trip(rest))k.push('toitoi');if(run(rest))k.push(same(a,x=>x.s)?'chinpin':'pinfu')}
+       if(num&&same(a,x=>x.s)){k.push('chinitsu');if(new Set(a.map(x=>x.r)).size===5&&consec(a.map(x=>x.r)))k.push('ikki')}}
+     /* 2026-12-13 オーナー「役満は全部 3・3・3・2」：役満は11枚（面子3つ＋雀頭）。国士無双だけは形が別（么九牌10種＋1つが対子） */
+     if(n===11){const D=mj3332(a),g={};a.forEach(x=>g[id(x)]=(g[id(x)]||0)+1);const hon=a.every(x=>x.s===3),cnt=Object.values(g);
+       if(D.length){k.push('agari');
+         if(hon)k.push('tsuiso');
+         if(num&&a.every(x=>x.r===1||x.r===9))k.push('chinroto');
+         if(a.every(MJ_GREEN))k.push('ryuiso');
+         if(a.every(x=>x.s===3&&x.r<=4)&&[31,32,33,34].every(i=>g[i]))k.push('daisushi');
+         if(D.some(d=>[35,36,37].every(i=>d.m.some(m=>m.k&&m.id===i))))k.push('daisangen');
+         if(D.some(d=>d.m.every(m=>m.k)))k.push('suanko');
+         if(num&&same(a,x=>x.s)&&D.some(d=>d.m.some(m=>m.k&&m.id%10===1)&&d.m.some(m=>m.k&&m.id%10===9)))k.push('churen');
+         if(cnt.filter(v=>v>=4).length>=2)k.push('sukantsu')}
+       if(a.every(MJ_YAO)&&cnt.length===10&&cnt.filter(v=>v===2).length===1)k.push('kokushi')}
      return k},
    /* 手札や戦闘の状況で決まる役満（国士無双・天和）。evalSys から、えらんだ札の組み合わせごとに呼ぶ */
-   state(a){const k=[];if(a.length!==5||!S||!S.hand)return k;
-     if(a.every(MJ_YAO)&&new Set(a.map(MJ_ID)).size===5&&a.some(x=>x.s<3)&&a.some(x=>x.s===3)){const hk=[...new Set(S.hand.filter(MJ_YAO).map(MJ_ID))];if(hk.length>=8&&hk.filter(i=>i<30).length>=5)k.push('kokushi')}
-     if(S.tenho&&mjDone(a)){const rest=S.hand.filter(x=>!a.includes(x));if(combos(rest).some(b=>(b.length===2&&MJ_ID(b[0])===MJ_ID(b[1]))||mjSet(b)))k.push('tenho')}
+   state(a){const k=[];if(a.length!==11||!S||!S.hand)return k;
+     if(S.tenho&&mj3332(a).length)k.push('tenho');/* 天和：戦闘の最初の1手（引き直す前）で 3・3・3・2 */
      return k}},
  tarot:{H:{one:H_('ワンオラクル',5,1,0),pair:H_('共鳴',10,2,1,'pair'),arc2:H_('二つの啓示',18,2,1),suit3:H_('スリースート',20,3,2,'flush'),line3:H_('過去・現在・未来',22,3,2,'straight'),two:H_('対の鏡',20,2,2,'pair'),
      trio:H_('三位一体',30,3,3),road:H_('運命の道',30,4,4,'straight'),suit5:H_('スートの祝福',35,4,5,'flush'),sunmoon:H_('太陽と月',40,4,6),sage:H_('三賢の導き',40,4,5),
@@ -1744,16 +1753,18 @@ function makeEnemy(ent,f,guard,boss,v){/* v：決まった形のダンジョン�
   const a=Math.round((6+f*3.2)*(boss?1.3:guard?1.3:1)*atkM()*(dl(10)&&boss?1.15:1));const st=ELEM[ent.el].st;
   const pattern=skillSet(ent.name,a,hp,f,st,guard||boss);
   return{...ent,hp,curhp:hp,pattern,turn:boss?0:v&&v.t!=null?v.t:Math.random()*3|0,shield:0,str:0,st:emptySt(),weak:WEAK[ent.el],guard,boss,phase:1}}
-async function nextBattle(){META.reach(S.floor+1);const f=S.floor,guard=S.battle===1,boss=f===14&&guard;
+/* 2026-12-13 オーナー「1階層につき1体でいい。5階層ごとに1体のボス」：1つの階層は戦闘1回。5・10階層は階層の主、15階層は道化師（S.battle は 1＝主の戦闘） */
+const isGuardFloor=f=>f%5===4;
+async function nextBattle(){META.reach(S.floor+1);const f=S.floor,guard=isGuardFloor(f),boss=f===14;S.battle=guard?1:0;
   /* 決まった形のダンジョン：ダンジョンLvごとに、どの階にどの敵がいるかは毎回同じ（meta/map.js の DPLAN。地図で見られる） */
   const pf=(!S.mode&&window.DPLAN)?DPLAN.get(DLV)[f]:null;
-  S.order=newOrder();S.orderDone=false;S.orderReady=false;S.spCut=false;if(S.battle===0&&f<14){if(pf){S.gpick=pf.g.e;S.gcand=[pf.g.e]}else{const race=FLOOR_RACE[f];const opts=GROSTER.filter(g=>g.fam===race&&!S.used.has(g.id));S.gcand=opts.length?opts:GROSTER.filter(g=>g.fam===race);S.gpick=S.gcand[Math.random()*S.gcand.length|0]}}
+  S.order=newOrder();S.orderDone=false;S.orderReady=false;S.spCut=false;if(guard&&!boss){if(pf){S.gpick=pf.g.e;S.gcand=[pf.g.e]}else{const race=FLOOR_RACE[f];const opts=GROSTER.filter(g=>g.fam===race&&!S.used.has(g.id));S.gcand=opts.length?opts:GROSTER.filter(g=>g.fam===race);S.gpick=S.gcand[Math.random()*S.gcand.length|0]}}
   const ent=boss?BOSSES.joker:guard?S.gpick:pf?pf.n[0].e:pickEnemy(f,false);if(guard&&!boss)S.used.add(ent.id);let e=makeEnemy(ent,f,guard,boss,pf?(guard?pf.g:pf.n[0]):null);
   if(!guard&&!boss){const r=Math.random();const n=pf?pf.n.length:f===0?(r<.5?1:2):(r<.25?1:r<.7?2:3);if(n>1){const hm=n===2?.6:.45,am=n===2?.65:.5;const grp=[e];for(let i=1;i<n;i++)grp.push(pf?makeEnemy(pf.n[i].e,f,false,false,pf.n[i]):makeEnemy(pickEnemy(f,false),f,false,false));
     grp.forEach(g=>{g.hp=g.curhp=Math.max(1,Math.round(g.hp*hm));g.pattern=g.pattern.map(a=>a.v?{...a,v:Math.max(1,Math.round(a.v*am))}:a)});e=grp}}
   bgTheme=THEMES[f];
   /* 2026-12-12 オーナー「敵出現しましたみたいな欄もいらない。そのまま次突入」：階層の紹介・最深部の前の、止まる画面はなくした（題だけ流れる） */
-  if(S.battle===0)banner(`第${f+1}階層`,f<14&&S.gpick?`階層の主：${S.gpick.name}`:'');
+  banner(`第${f+1}階層`,boss?'最深部':guard&&S.gpick?`階層の主：${S.gpick.name}`:'');
   await walk(guard,boss);
   await stageFade(1);
   if(boss)banner('最深部の広間','道化師が待っている');else if(guard)banner(`第${f+1}階層の主`,ent.name);
@@ -1777,9 +1788,9 @@ function startBattle(e){const list=Array.isArray(e)?e:[e];e=list[0];setupFoes(li
   S.deck=shuffle(S.cards.slice());S.discard=[];if(SYSK==='tarot'&&sig){const i=S.deck.findIndex(c=>c.s===4);if(i>=0)S.deck.push(...S.deck.splice(i,1))}S.dora=null;if(SYSK==='mahjong'&&sig){const d=SYS().deck();S.dora=d[Math.random()*d.length|0]}S.lastC=null;S.hand=[];S.sel=[];S.st=emptySt();
   S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.keep=0;S.ovf=0;S.jk=SYSK==='trump'?((S.eq&&S.eq.jk)||0)+(has('rjoker')?1:0):0;/* ジョーカーはトランプだけ（ほかの札だと点数が計算できずNaNになっていた） */S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;CHR.on('start');
   list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450);window.GFX&&GFX.prewarm()}
-/* 麻雀だけ手牌12枚（2026-12-13 オーナー「8枚は少ない、九蓮宝燈とかもあるし12枚で。横1列に」） */
-function handSize(){return (SYSK==='mahjong'?12:8)+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
-function maxPlay(){return sin('sloth')?3:5}
+/* 2026-12-13 さらに「1個消して 3・3・3・2 の11枚」→ 麻雀は手牌11枚。もとは 麻雀だけ手牌12枚（2026-12-13 オーナー「8枚は少ない、九蓮宝燈とかもあるし12枚で。横1列に」） */
+function handSize(){return (SYSK==='mahjong'?11:8)+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
+function maxPlay(){return sin('sloth')?3:SYSK==='mahjong'?11:5}/* 麻雀は役満（11枚）のために11枚まで出せる */
 function draw(n){let k=0;while(S.hand.length<n){if(!S.deck.length){if(!S.discard.length)break;S.deck=shuffle(S.discard);S.discard=[]}let c=S.deck.pop();if(S.jk>0&&Math.random()<JOKER_P*(dl(9)?.5:1)*(has('rjoker')?4:1)){S.deck.push(c);S.jk--;c={joker:true,r:15,s:4,uid:Math.random()};S.newJoker=1}if(SYSK==='tarot'&&c.s===4&&!c.joker)c.rv=Math.random()<REV_P*CHR.revP()?1:0;/* 大アルカナは引くたびに向きが決まる（ステラ S29 は逆位置で来ない：meta/roster.js） */c._ts=performance.now()+k++*150;S.hand.push(c)}}
 async function turnStart(){const p=S.st;S.turnNo=(S.turnNo||0)+1;const kb=has('dshield')?Math.min(50,(S.keep||0)+(S.block||0)):0;S.keep=0;S.block=(has('iron')?5:0)+(sin('sloth')?10:0)+kb;if(kb>0)setTimeout(()=>floatAt($('block'),'ダイヤの盾 防御+'+kb,'#8cf',2,-30),400);{const q=S.eq||{};S.block+=(q.def||0)+(q.pdef||0);if(q.pheal&&S.hp<S.maxhp)heal(q.pheal)}
   if(p.bless>0){heal(p.bless*2);p.bless--}
@@ -1863,8 +1874,16 @@ function renderFoe(e){
   const wk=$('weak');wk.innerHTML='';
   if(e.str){const w2=document.createElement('div');w2.className='st';w2.appendChild(icon('buff',2));w2.appendChild(numCanvas('+'+e.str,{scale:2,colors:REDN}));wk.appendChild(w2)}
   statusRow($('eStatus'),e.st)}
+/* 上のバー（2026-12-13 オーナー「できるだけ漢字で表現しないで。階はダンジョンの扉のマークの真ん中に数字、Lvはその上。山札は麻雀なら牌・トランプならデッキ、金はお金のマーク」） */
+function deckIconHTML(){const P=k=>BGPIC[k]?BGPIC[k].src:'';if(SYSK==='trump')return `<img src="${P('eq_deck_1')||P('eq_deck_0')}" alt="山札">`;
+  try{const c=SYSK==='mahjong'?{r:7,s:3}:SYS().deck()[0];return `<img class="ti-tl" src="${sysCardURL(c)}" alt="山札">`}catch(e){return ''}}
+function topInfo(){const el=$('floorInfo');if(!el)return;const P=k=>BGPIC[k]?BGPIC[k].src:'';let lv='',num,door,g=false,tip;
+  if(S.mode&&window.HUB){const m=S.mode;num=m.L!=null?m.L:m.i!=null?m.i+1:1;door=m.kind==='tower'?P('ic_tower'):P('tab_dungeon');try{tip=HUB.info()}catch(e){tip=''}}
+  else{lv='Lv'+DLV;num=S.floor+1;door=P('tab_dungeon');g=isGuardFloor(S.floor);tip=`ダンジョンLv${DLV}・第${num}階層（15階層まで）${g?'・階層の主':''}`}
+  const key=[lv,num,g,door?1:0,SYSK,S.deck.length,S.gold].join('|');if(el.dataset.k===key)return;el.dataset.k=key;el.title=tip+`　山札${S.deck.length}枚・コイン${S.gold}`;
+  el.innerHTML=`<span class="ti-fl${g?' g':''}">${door?`<img src="${door}" alt="">`:''}<b>${num}</b>${lv?`<em>${lv}</em>`:''}</span><span class="ti-it">${deckIconHTML()}<b>${S.deck.length}</b></span><span class="ti-it"><img src="${P('it_coin')}" alt="コイン"><b>${S.gold}</b></span>`}
 function renderRest(){const e=S.enemy;
-  T($('floorInfo'),S.mode&&window.HUB?HUB.info():`Lv${DLV} ${S.floor+1}/15階 ${S.battle===1?'主':'1'} 山札${S.deck.length} 金${S.gold}`,{size:12,scale:2,color:'#ccb'});
+  topInfo();
   const rl=$('relics');rl.innerHTML='';S.sins.forEach(id=>{const s=SINS.find(x=>x.id===id);const ch=document.createElement('span');ch.className='chip sin';ch.title=s.n+'：'+s.d;ch.appendChild(pxText(s.n,{size:12,scale:1,color:s.col}));rl.appendChild(ch)});
   S.relics.forEach(id=>{const r=RELICS.find(x=>x.id===id);const k=r.img||'it_'+RELICS.indexOf(r);const ch=document.createElement('span');ch.className='relic';tip(ch,r.n,relD(r));if(BGPIC[k]){const im=document.createElement('img');im.src=BGPIC[k].src;ch.appendChild(im)}else ch.appendChild(pxText(r.n.slice(0,2),{size:12,scale:1,color:'#fd8'}));rl.appendChild(ch)});
   statusRow($('pStatus'),S.st);
@@ -1880,7 +1899,7 @@ function renderRest(){const e=S.enemy;
   if(ev){const nc=nextCombo(ev);const fd=finalDamage(ev,nc);pv.appendChild(pxText(ev.name,{size:12,scale:2,color:'#fd8'}));if(hxText(ev.hx)){const hx=pxText('効果：'+hxText(ev.hx),{size:12,scale:2,color:'#8ef'});hx.title='役の効果';pv.appendChild(hx)}pv.appendChild(pxText('予想',{size:12,scale:2,color:'#ccb'}));pv.appendChild(numCanvas(fd.d,{scale:3,colors:GOLD}));
     if(ev.heal){pv.appendChild(icon('heart',1.5));pv.appendChild(numCanvas('+'+ev.heal,{scale:2}))}if(ev.block){pv.appendChild(icon('shield',1.5));pv.appendChild(numCanvas('+'+ev.block,{scale:2}))}
     ev.atts.forEach(a=>pv.appendChild(icon(ELTOICON[a],1.5)));fd.notes.forEach(n=>pv.appendChild(pxText(n,{size:12,scale:2,color:'#f9a'})))}
-  else pv.appendChild(pxText(`カードを1〜${maxPlay()}枚えらんでください`,{size:12,scale:2,color:'#ccb'}))}
+  else pv.appendChild(pxText(`${SYSK==="mahjong"?"牌":"カード"}を1〜${maxPlay()}枚えらんでください`,{size:12,scale:2,color:'#ccb'}))}
 function lbl(b,t){b.dataset.lbl=t;b.innerHTML='';b.appendChild(pxText(t,{size:12,scale:2}))}
 function say(t,col='#cbb'){T($('log'),t,{size:12,scale:2,color:col,maxW:Math.min(1400,innerWidth-24),fit:1})}
 function clearCenter(){$('handName').innerHTML='';$('calc').innerHTML='';$('playRow').innerHTML=''}
@@ -2105,15 +2124,23 @@ async function win(){CHR.on('end');if(S.cards)S.cards.forEach(c=>{if(c.rv)c.rv=0
      「たおした！」と戦利品（カード強化かコインをえらぶ）の画面はなくした。コインと回復は自動で入り、すぐ次へ */
   const f=S.floor,hp0=S.hp;if(e.guard){S.maxhp+=3;S.hp=Math.min(S.maxhp,S.hp+8)}else if(!dl(3))S.hp=Math.min(S.maxhp,S.hp+6);if(S.eq&&S.eq.bheal)S.hp=Math.min(S.maxhp,S.hp+S.eq.bheal);
   const g=winGold(e);S.gold+=g;try{SFX.count(3,3);floatAt($('phpText'),`コイン +${g}`,'#ffe040',3,-40);if(S.hp>hp0)setTimeout(()=>floatAt($('phpText'),'体力 +'+(S.hp-hp0)+(e.guard?'・最大体力+3':''),'#6f8',2,-10),250);render()}catch(x){}
-  await EQ.dropScreen(f,e.guard);await wait(450);
-  if(e.guard){await relicScreen();if([3,7,11].includes(f))await sinScreen();
-    banner(`第${f+1}階層 踏破！`,'先へ進む');S.floor++;S.battle=0}
-  else S.battle=1;
+  /* 2026-12-13 オーナー「宝箱ひらいた（えらぶ）はいらない。勝手にドロップした感じで」：装備も宝物も、えらばず自動で入る（止まらない知らせだけ）。
+     1階層＝戦闘1回になったので、宝物は毎階層1つ（前の「階層の主のあとに1つ」と同じ数）。大罪の祭壇（えらぶ）は特別な場所なので そのまま */
+  await EQ.dropScreen(f,e.guard);relicDrop();await wait(450);
+  if([3,7,11].includes(f))await sinScreen();
+  S.floor++;S.battle=0;
   const pf=(!S.mode&&window.DPLAN)?DPLAN.get(DLV)[f]:null;/* 商人の場所もダンジョンLvごとに決まっている */
   if(pf?pf.shop[e.guard?1:0]:(f>=4&&Math.random()<.35))await shopScreen();
   nextBattle()}
 /* 勝ったときのコイン（前の「戦利品」でコインをえらんだときと同じ数。強欲の大罪なら2回分） */
-function winGold(e){const f=S.floor,one=()=>Math.round((14+f*7)*(e&&e.guard?1.8:1)*(.85+Math.random()*.3));return one()+(sin('greed')?one():0)}
+function winGold(e){const f=S.floor,one=()=>Math.round((14+f*7)*(e&&e.guard?2.8:2)*(.85+Math.random()*.3));return one()+(sin('greed')?one():0)}/* 2026-12-13 1階層＝戦闘1回になったので、1戦のコインは前の1階層ぶん（ふつう＋主）にした */
+/* 止まらない知らせ（ドロップ）：絵・名前・説明が上から出て、少しして消える。いくつか続いても重ならない */
+function dropNote(src,title,sub){try{let box=document.getElementById('dropBox');if(!box){box=document.createElement('div');box.id='dropBox';document.body.appendChild(box)}
+  const d=document.createElement('div');d.className='drop-n';d.innerHTML=(src?`<img src="${src}" alt="">`:'')+`<div><b></b><small></small></div>`;d.querySelector('b').textContent=title;d.querySelector('small').textContent=sub||'';box.appendChild(d);
+  setTimeout(()=>d.classList.add('out'),2600);setTimeout(()=>d.remove(),3100)}catch(e){}}
+/* 宝物（遺物）を1つ自動で手に入れる（えらぶ画面はなくした） */
+function relicDrop(){const pool=shuffle(relPool());if(!pool.length)return;const r=pool[0];S.relics.push(r.id);ever('item',r.id);if(r.id==='spring'){S.maxhp+=15;S.hp=S.maxhp}SFX.upgrade();
+  const k=r.img||'it_'+RELICS.indexOf(r);dropNote(BGPIC[k]?BGPIC[k].src:'','宝物：'+r.n,relD(r));try{render()}catch(e){}}
 /* 画面の上に題を流す（止まらない。タップもいらない） */
 function banner(t,sub){try{const o=document.createElement('div');o.className='bnr';o.innerHTML='<div class="bnr-in"></div>';const i=o.firstChild;i.appendChild(pxText(t,{size:16,scale:2.4,color:'#fff6d0',color2:'#ffb030',shadow:'#2a0a00'}));
   if(sub){const s=pxText(sub,{size:12,scale:1.6,color:'#f0e0ff',shadow:'#000'});s.style.display='block';s.style.margin='4px auto 0';i.appendChild(s)}
@@ -2290,23 +2317,24 @@ function openSkins(){openModal(p=>{p.appendChild(pxText('カードの着せ替�
     t.onclick=()=>{skin=k;LS.set('k52_skin',k);SFX.upgrade();render();openSkins()};g.appendChild(t)});p.appendChild(g)})}
 function openDeck(){openModal(p=>{p.appendChild(pxText(`デッキ（${S.cards.length}枚）`,{size:14,scale:2,color:'#fd8'}));const g=document.createElement('div');g.className='grid';g.style.gap='4px';
   S.cards.slice().sort((a,b)=>a.s-b.s||a.r-b.r).forEach(c=>g.appendChild(cardEl(c)));p.appendChild(g)})}
-/* 役満の一覧（麻雀の「役満」ボタン）：条件と牌の例 [r,s] */
-const YKINFO={tsuiso:['字牌だけで、刻子＋対子',[[1,3],[1,3],[1,3],[2,3],[2,3]]],
- chinroto:['一・九の数牌だけで、対子が2組以上',[[1,0],[1,0],[9,1],[9,1],[1,2]]],
- daisushi:['東・南・西・北がそろい、東が対子',[[1,3],[1,3],[2,3],[3,3],[4,3]]],
- daisangen:['白・發・中がそろい、どれか1つが刻子',[[5,3],[5,3],[5,3],[6,3],[7,3]]],
- ryuiso:['索子の2・3・4・6・8と發だけで、順子か刻子＋対子',[[2,2],[3,2],[4,2],[6,3],[6,3]]],
- suanko:['数牌の刻子＋対子（3枚目は「複製」や「昇格」で作る）',[[5,0],[5,0],[5,0],[1,3],[1,3]]],
- kokushi:['ちがう么九牌（一・九・字牌）5種。ただし手札に么九牌が8種以上（一・九の数牌が5種以上）あるとき',[[1,0],[9,1],[1,2],[1,3],[7,3]]],
- churen:['同じ種類の 一・一・九・九 ＋ 二〜八のどれか',[[1,0],[1,0],[5,0],[9,0],[9,0]]],
- tenho:['戦闘の最初の1手で、引き直す前に順子か刻子＋対子を出す（残りの手札にも対子か順子・刻子があること）',[[3,0],[4,0],[5,0],[7,1],[7,1]]],
- sukantsu:['同じ牌4枚＋1枚（4枚目は「複製」で作る）',[[7,3],[7,3],[7,3],[7,3],[1,0]]]};
+/* 役満の一覧（麻雀の「役満」ボタン）：条件と牌の例 [r,s]。2026-12-13 から 11枚（3・3・3・2＝面子3つ＋雀頭）。YT(r,s,n)＝同じ牌n枚 */
+const YT=(r,s,n)=>Array.from({length:n},()=>[r,s]);
+const YKINFO={tsuiso:['字牌だけで 3・3・3・2',[...YT(1,3,3),...YT(2,3,3),...YT(5,3,3),...YT(7,3,2)]],
+ chinroto:['一・九の数牌だけで 3・3・3・2（刻子3つ＋対子）',[...YT(1,0,3),...YT(9,0,3),...YT(1,1,3),...YT(9,2,2)]],
+ daisushi:['東・南・西・北だけで 3・3・3・2（4種ぜんぶ入る）',[...YT(1,3,3),...YT(2,3,3),...YT(3,3,3),...YT(4,3,2)]],
+ daisangen:['白・發・中の刻子3つ＋対子',[...YT(5,3,3),...YT(6,3,3),...YT(7,3,3),...YT(1,0,2)]],
+ ryuiso:['索子の2・3・4・6・8と發だけで 3・3・3・2',[[2,2],[3,2],[4,2],...YT(6,2,3),...YT(8,2,3),...YT(6,3,2)]],
+ suanko:['刻子3つ＋対子（順子なし）',[...YT(2,0,3),...YT(5,1,3),...YT(7,2,3),...YT(1,3,2)]],
+ kokushi:['ちがう么九牌（一・九・字牌）10種＋そのどれか1つで対子（この役だけ 3・3・3・2 でなくてよい）',[[1,0],[9,0],[1,1],[9,1],[1,2],[9,2],[1,3],[2,3],[5,3],[7,3],[7,3]]],
+ churen:['同じ種類の数牌だけで 3・3・3・2。一の刻子と九の刻子が入る',[...YT(1,0,3),[3,0],[4,0],[5,0],...YT(9,0,3),...YT(7,0,2)]],
+ tenho:['戦闘の最初の1手（引き直す前）に、手牌11枚で 3・3・3・2 を出す',[[1,0],[2,0],[3,0],[4,1],[5,1],[6,1],[7,2],[8,2],[9,2],...YT(1,3,2)]],
+ sukantsu:['3・3・3・2 の中に、同じ牌4枚が2種類ある',[...YT(1,0,4),...YT(2,0,4),[3,0],...YT(5,1,2)]]};
 function openYakuman(){if(SYSK!=='mahjong')return;openModal(p=>{const H=SYSTEMS.mahjong.H;p.appendChild(pxText('役満',{size:14,scale:2,color:'#fd8'}));
-  p.appendChild(pxText('5枚でつくる特別な役。出すたびに専用のカットインが入る',{size:12,scale:1.5,color:'#ccb',maxW:620,fit:1}));
+  p.appendChild(pxText('11枚（3・3・3・2＝面子3つ＋雀頭）でつくる特別な役。出すたびに専用のカットインが入る。役満でない 3・3・3・2 は「和了」',{size:12,scale:1.5,color:'#ccb',maxW:620,fit:1}));
   const L=document.createElement('div');L.style.cssText='display:flex;flex-direction:column;gap:6px;margin:8px auto;max-width:720px;text-align:left';
   YKM.slice().sort((a,b)=>H[a].c*H[a].m-H[b].c*H[b].m).forEach(k=>{const[d,ex]=YKINFO[k],r=document.createElement('div');r.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
     const nm=document.createElement('div');nm.style.cssText='min-width:96px';nm.appendChild(pxText(H[k].n,{size:12,scale:2,color:'#ffe040'}));nm.appendChild(pxText(H[k].c+'×'+H[k].m,{size:12,scale:1,color:'#a98'}));r.appendChild(nm);
-    const ts=document.createElement('div');ts.style.cssText='display:flex;gap:1px';ex.forEach(([rr,s])=>{const im=document.createElement('img');im.src=sysCardURL({r:rr,s});im.style.cssText='width:24px;height:auto;border-radius:3px';ts.appendChild(im)});r.appendChild(ts);
+    const ts=document.createElement('div');ts.style.cssText='display:flex;gap:1px';ex.forEach(([rr,s])=>{const im=document.createElement('img');im.src=sysCardURL({r:rr,s});im.style.cssText='width:19px;height:auto;border-radius:2px';ts.appendChild(im)});r.appendChild(ts);
     r.appendChild(pxText(d,{size:12,scale:1.2,color:'#ddd',maxW:380,fit:1}));L.appendChild(r)});p.appendChild(L)})}
 
 /* ===================== 演出 ===================== */
@@ -2340,7 +2368,7 @@ const GESTURE=[
  [{transform:'none'},{transform:'translateX(8px) rotate(4deg)',offset:.4},{transform:'translateX(8px) rotate(4deg)',offset:.65},{transform:'none'}],
  [{transform:'none'},{transform:'scale(1.02,.96)',offset:.3},{transform:'scale(.97,1.05) translateY(-4px)',offset:.6},{transform:'none'}]];
 function gesture(cv){if(!cv.animate)return;const g=GESTURE[Math.random()*GESTURE.length|0];cv.animate(g,{duration:700+Math.random()*400,easing:'ease-in-out'})}
-setInterval(()=>{if(!S.enemy||S.busy===undefined||Math.random()<.45)return;const cv=$('enemySprite');if(cv.style.visibility==='hidden')return;if(AIPIC[AIKEY(S.enemy)]){if(!S.busy&&Math.random()<.5)gesture(cv);return}drawSprite(cv,S.enemy,'blink');setTimeout(()=>{if(S.enemy&&cv.style.visibility!=='hidden')drawSprite(cv,S.enemy)},130)},1700);
+setInterval(()=>{if(!S.enemy||S.busy===undefined||Math.random()<.45)return;const cv=$('enemySprite');if(cv.style.visibility==='hidden')return;if(AIPIC[AIKEY(S.enemy)])return;/* 2026-12-13 オーナー「1枚の絵だから動作系は全部消して」：絵の敵は待機中に動かさない */drawSprite(cv,S.enemy,'blink');setTimeout(()=>{if(S.enemy&&cv.style.visibility!=='hidden')drawSprite(cv,S.enemy)},130)},1700);
 
 /* ===================== ダンジョン風の枠（生成） ===================== */
 (function(){const mk=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');const P=(a,b,col)=>{x.fillStyle=col;x.fillRect(a,b,1,1)};f(P,w,h);return `url(${c.toDataURL()})`};
@@ -2433,7 +2461,7 @@ const HERO={el:null,t:0,
   set(p){const d=this.mk(),k=this.key(p),im=d.firstChild;if(k){im.src=BGPIC[k].src;const b=BGPIC[CHR.mo(SYSK,'idle')];im.style.height=(b&&k.startsWith('mo_')?Math.min(1,BGPIC[k].naturalHeight/b.naturalHeight)*100:100)+'%'}d.style.setProperty('--hc',CHARS[SYSK].col);d.className='';void d.offsetWidth;d.className='p-'+p;this.place()},
   show(){const d=this.mk();clearTimeout(this.t);d.style.display=this.on()?'':'none';this.set('idle');this.layout()},
   pose(p,ms){if(!this.on())return;clearTimeout(this.t);this.set(p);if(ms!==0)this.t=setTimeout(()=>this.set('idle'),ms||(p==='hurt'?650:850))},
-  layout(){const L=0,W=100-L,F=(S.foes||[]).filter(f=>f.dom),n=F.length;F.forEach((f,i)=>{const d=f.dom;if(n>1||L){d.style.left=(L+i*W/n)+'%';d.style.width=(W/n)+'%';d.style.right='auto'}else{d.style.left='';d.style.width='';d.style.right=''}})}};
+  layout(){const L=0,W=100-L,F=(S.foes||[]).filter(f=>f.dom),n=F.length;{const st=$('stage');if(st)st.dataset.n=n}/* 2体・3体で大きさを変える（#u1213CSS） */F.forEach((f,i)=>{const d=f.dom;if(n>1||L){d.style.left=(L+i*W/n)+'%';d.style.width=(W/n)+'%';d.style.right='auto'}else{d.style.left='';d.style.width='';d.style.right=''}})}};
 const EQ={
   SL:[['weapon','武器'],['head','頭'],['body','体'],['hands','手袋'],['feet','靴'],['ring','指輪'],['pet','加護'],['deck','デッキ']],
   RN:['N','R','SR','SSR'],MAXLV:10,
@@ -2611,12 +2639,12 @@ ${k==='trump'&&sig?this.demoHTML():''}
      p.querySelector('.m-go').onclick=()=>{if(st==='busy')return;this.sfx();if(st==='go'){const sm=this.stam();if(sm.v<1){this.stPop();return}this.stSet(sm.v-1);this.q('adv',1);this.hide();this.inRun=true;this.pickK=k;newRun()}else this.hide()};
      CHR.pickBind(p,k,()=>this.r_world());this.anim(p,k);if(k==='trump'&&sig)this.demo(p);this.fit();if(!this._fitOn){this._fitOn=1;addEventListener('resize',()=>this.fit())}if(document.fonts)document.fonts.ready.then(()=>this.fit())},
   fit(){const p=document.getElementById('m-world'),b=p&&p.querySelector('.m-wbox');if(!b||!p.offsetHeight)return;b.style.zoom=1;const H=p.clientHeight-12,W=p.clientWidth-8,h=b.scrollHeight,w=b.scrollWidth;const z=Math.min(1,H/h,W/w);b.style.zoom=z.toFixed(3)},
-  anim(p,k){const fr=[];for(let i=0;i<16;i++){const q=CHR.mo(k,'l'+i);if(q&&BGPIC[q])fr.push(this.img(q))}/* えらんだキャラの待機アニメ（なければ止め絵） */
-     const a=p.querySelector('.m-anim .a'),b=p.querySelector('.m-anim .b');const tok=this._atok={};
-     if(fr.length<2){a.src=this.img(CHARS[k].img);b.remove();a.parentNode.classList.add('still');return}
-     const F=60,T=5000;let f=0;
-     const tick=()=>{if(this._atok!==tok||!a.isConnected)return;if(!document.hidden){const x=f/F*fr.length,i=Math.floor(x),t=x-i,ia=i%fr.length,ib=(i+1)%fr.length;
-       if(a.dataset.i!=ia){a.src=fr[ia];a.dataset.i=ia}if(b.dataset.i!=ib){b.src=fr[ib];b.dataset.i=ib}{const u=Math.min(1,Math.max(0,(t-.6)/.4));b.style.opacity=(u*u*(3-2*u)).toFixed(3)};f=(f+1)%F}setTimeout(tick,T/F)};tick()},
+  /* 2026-12-13 オーナー「ちょっとずつ動く（コマ送り）のはダサい。3秒ごとにちがうポーズに、前の絵が薄れて新しいポーズが出てくる切りかえ」：
+     待機アニメ（l0..l7）はやめて、待機・構え・攻撃のポーズを3秒ごとに ふわっと切りかえる（meta/frames.js の POSE） */
+  anim(p,k){const a=p.querySelector('.m-anim .a'),b=p.querySelector('.m-anim .b');const tok=this._atok={};
+     const fr=window.POSE?POSE.list(k):[this.img(CHR.mo(k,'idle'))||this.img(CHARS[k].img)];
+     if(fr.length<2){a.src=fr[0]||this.img(CHARS[k].img);b.remove();a.parentNode.classList.add('still');return}
+     POSE.cycle(a,b,fr,()=>this._atok===tok&&a.isConnected)},
   demoHTML(){const O=[['A','♠'],['K','♥'],['Q','♦'],['J','♣'],['10','♠']];
      return `<div class="m-demo"><div class="dm-top"><b>プレイ見本</b><span class="dm-cap"></span></div><div class="dm-row">${O.map((c,i)=>`<div class="dm-c${/[♥♦]/.test(c[1])?' r':''}" data-i="${i}"><b>${c[0]}</b><i>${c[1]}</i><u>✓</u></div>`).join('')}</div>
 <div class="dm-fin"><div class="dm-band" style="background-image:url(${this.img(CHR.royalPic())||this.img('ace_cut')||this.img('ch_ace')})"></div><div class="dm-t">ファイナル・ロイヤル!!</div><div class="dm-d">1,520</div></div></div>`},
@@ -2900,11 +2928,15 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 <script src="meta/chdg.js"></script>
 <!-- 2026-12-12：運営と安全（data/ops.json の運営設定・メンテナンス・緊急停止・予定イベント・プレゼント・購入履歴・バックアップ・エラーログの画面） -->
 <script src="meta/ops.js"></script>
+<!-- 2026-12-13：枠とボタンを ChatGPT の絵に・ホームの背景はキャラごと・ポーズは3秒ごとに切りかえ -->
+<script src="meta/frames.js"></script>
 <script>/*FIT_GAME 2026-12-09: whole dungeon screen fits one screen, no scrolling*/
 (function(){const g=document.getElementById('game');if(!g)return;let z=1,busy=false;
 /* 2026-12-12：たて画面は「幅420の画面」として大きさを決める（前は一度小さくなると、中身が減っても大きくもどらなかった） */
 /*   たて画面の #game は幅420で固定（#portraitCSS）なので、大きさを変えても並びは変わらない（ゆれない） */
 const fit=()=>{if(busy)return;busy=true;const r=g.getBoundingClientRect(),h=r.height/z,pt=matchMedia('(max-aspect-ratio:1/1)').matches,w=pt?420:Math.max(g.scrollWidth,r.width/z);
+ /* 2026-12-13 オーナー「バトル画面の下がガラ空き」：たて画面は、幅に合わせた大きさで画面の高さいっぱいになる最低の高さ（--gh）を #game にわたす（あまった高さは敵の枠と主役へ。#u1213CSS） */
+ if(pt){const zw=Math.min(1.35,innerWidth/420),gh=Math.floor((innerHeight-2)/zw)-2;if(g.style.getPropertyValue('--gh')!==gh+'px')g.style.setProperty('--gh',gh+'px')}
  const nz=Math.max(.45,Math.min(pt?1.35:1,(innerHeight-2)/h,innerWidth/w));if(Math.abs(nz-z)>.008){z=nz;g.style.zoom=z.toFixed(3)}
  document.documentElement.style.overflow=(z<1||pt)?'hidden':'';setTimeout(()=>busy=false,0)};
 g.style.minHeight='0';new ResizeObserver(fit).observe(g);addEventListener('resize',fit);setInterval(fit,700);fit()})();
@@ -2972,6 +3004,59 @@ body.sysmj #hand .card{width:32px!important;height:45px!important}
 .bnr{position:absolute;left:0;right:0;top:34%;z-index:45;display:flex;justify-content:center;pointer-events:none;animation:bnrIn 1.9s ease both}
 .bnr-in{padding:8px 26px 10px;text-align:center;background:linear-gradient(90deg,transparent,rgba(10,4,18,.88) 18%,rgba(10,4,18,.88) 82%,transparent);border-top:2px solid rgba(255,200,90,.75);border-bottom:2px solid rgba(255,200,90,.75)}
 @keyframes bnrIn{0%{opacity:0;transform:translateX(40px)}14%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-40px)}}
+</style>
+<style id="u1213CSS">
+/* 2026-12-13 オーナーの声
+   「動作系は全部消して（1枚の絵だから）」→ キャラと敵の、待機中の 息・ゆれ・ぷかぷか をやめた（攻撃・やられの動きはそのまま）
+   「バトル画面の下がガラ空き。もったいない。スペースの取り方が下手」→ たて画面の #game を画面の高さいっぱいにして、あまった高さを 敵の枠と主役に分ける
+   「上の Lv1 1/15階 ① 山札 金 …… できるだけ漢字で表現しないで」→ 階はダンジョンの扉の絵の真ん中に数字、Lv はその上。山札は札（麻雀は牌）の絵、金はコインの絵
+   「3体のとき HP ゲージが見えない・文字がかぶる。2体も」→ 2体・3体のときは 敵・ゲージ・文字を小さく */
+.m-float,.m-breathe,.m-wobble,.m-skitter,.m-mech,.m-sway{animation:none!important}
+#hero.p-idle img,.m-hero,.m-ch:not(.lock)>img:first-child,.m-anim.still img,.ux-ch img{animation:none!important}
+/* 上のバー：扉・札・コイン */
+#floorInfo{display:inline-flex!important;align-items:center;gap:7px;line-height:1!important}
+#floorInfo .ti-fl{position:relative;width:42px;height:40px;flex:none;margin-top:6px}
+#floorInfo .ti-fl img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
+#floorInfo .ti-fl b{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:17px;font-weight:900;color:#fff;text-shadow:0 0 3px #000,0 2px 0 #000,0 0 8px #ffb040}
+#floorInfo .ti-fl.g b{color:#ffb0b0;text-shadow:0 0 3px #000,0 2px 0 #000,0 0 8px #ff3040}
+#floorInfo .ti-fl em{position:absolute;left:50%;top:-9px;translate:-50% 0;font-style:normal;font-size:10px;font-weight:900;line-height:13px;color:#3a1a00;padding:0 5px;background:linear-gradient(#ffe08a,#c48a1c);border-radius:6px;white-space:nowrap}
+#floorInfo .ti-it{display:inline-flex;align-items:center;gap:2px}
+#floorInfo .ti-it img{width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
+#floorInfo .ti-it img.ti-tl{width:auto;height:24px;border-radius:2px}
+#floorInfo .ti-it b{font-size:15px;font-weight:900;color:#ffe9b0;text-shadow:0 1px 2px #000,0 0 4px #000}
+/* 止まらない知らせ（自動のドロップ） */
+#dropBox{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:9000;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(94vw,380px)}
+.drop-n{display:flex;align-items:center;gap:8px;max-width:100%;box-sizing:border-box;padding:6px 16px 6px 8px;color:#fff3d0;background:rgba(18,8,30,.92);border:1px solid #c9a24a;animation:dropIn .35s ease-out both}
+.drop-n.out{animation:dropOut .45s ease-in forwards}
+.drop-n img{width:40px;height:40px;object-fit:contain;flex:none;filter:drop-shadow(0 0 6px rgba(255,220,120,.7))}
+.drop-n b{display:block;font-size:14px;font-weight:900;color:#ffe08a;text-shadow:0 1px 2px #000}
+.drop-n small{display:block;font-size:11px;line-height:1.3;color:#e8dcff}
+@keyframes dropIn{from{opacity:0;transform:translateY(-14px) scale(.96)}}
+@keyframes dropOut{to{opacity:0;transform:translateY(-10px)}}
+@media (max-aspect-ratio:1/1){
+#game{min-height:var(--gh,0px)!important;grid-template-rows:auto minmax(0,1fr) auto minmax(0,.75fr) auto auto auto auto auto}
+#stage{height:auto!important;min-height:272px;container-type:size}
+#stage:not(.multi) .f-spr{width:clamp(226px,calc(100cqh - 52px),300px)!important;height:clamp(226px,calc(100cqh - 52px),300px)!important}
+#ability{align-self:start}
+#hero img{height:min(100%,360px)!important}
+body.sysmj #stage{height:auto!important;min-height:236px}
+body.sysmj #stage:not(.multi) .f-spr{width:clamp(186px,calc(100cqh - 64px),240px)!important;height:clamp(186px,calc(100cqh - 64px),240px)!important}
+body.sysmj #hero img{height:min(100%,310px)!important}
+body.sysmj #hand{gap:2px!important}
+body.sysmj #hand .card{width:35px!important;height:49px!important}
+body.sysmj #playRow .card{width:30px!important;height:42px!important}
+/* 2体・3体：敵とゲージと文字を小さく（となりとかぶらない） */
+#stage.multi .f-spr{width:clamp(128px,calc(100cqh - 120px),160px)!important;height:clamp(128px,calc(100cqh - 120px),160px)!important}
+#stage.multi[data-n="3"] .f-spr{width:clamp(104px,calc(100cqh - 140px),128px)!important;height:clamp(104px,calc(100cqh - 140px),128px)!important}
+#stage.multi .f-wrap{bottom:52px}
+#stage.multi .f-info{zoom:.82;padding:1px 4px!important;gap:0 4px!important}
+#stage.multi .f-intent{zoom:.62;left:0!important;right:0!important;max-width:100%;display:flex;justify-content:center;overflow:hidden}
+#stage.multi .f-weak,#stage.multi .f-stat{zoom:.75;top:34px}
+#stage.multi[data-n="3"] .f-info{zoom:.7}
+#stage.multi[data-n="3"] .f-intent{zoom:.48}
+#stage.multi[data-n="3"] .f-weak,#stage.multi[data-n="3"] .f-stat{zoom:.6}
+#stage.multi[data-n="3"] .f-shadow{width:70px;margin-left:-35px}
+}
 </style>
 <style id="dotModeCSS">
 /* dot mode: bigger enemies */

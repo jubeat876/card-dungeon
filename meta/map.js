@@ -44,15 +44,15 @@ HUB.rec=function(L){return Math.round(450*(1+.35*(Math.min(L,10)-1))*(L>10?Math.
 const MAP={
   pop(L,run){const dm=HUB.dmax();L=Math.max(1,Math.min(dm,L||HUB.lv()));const P=DPLAN.get(L),best=Math.floor(+(HUB.bestLv()[L]||0));
     let here=null;try{if(run&&S&&!S.mode&&DLV===L)here={f:S.floor,b:S.battle}}catch(e){}
-    const ents=[],cv=(e,c)=>{ents.push(e);return `<canvas class="mp-cv${c?' '+c:''}" data-i="${ents.length-1}" width="64" height="64"></canvas>`};
+    const ents=[],cv=(e,c)=>{try{const im=typeof AIPIC!=="undefined"&&AIPIC[AIKEY(e)];if(im&&im.src)return `<img class="mp-cv${c?" "+c:""}" src="${im.src}" alt="">`}catch(x){}ents.push(e);return `<canvas class="mp-cv${c?' '+c:''}" data-i="${ents.length-1}" width="64" height="64"></canvas>`};
     let rows='';
-    for(let f=14;f>=0;f--){const p=P[f],clr=f<best,isH=here&&here.f===f,last=f===14;
-      rows+=`<div class="mp-row${clr?' clr':''}${isH?' here':''}${last?' last':''}">
+    /* 2026-12-13 オーナー「1階層につき1体（1回の戦闘）。5階層ごとにボス」：5・10階は階層の主、15階はラスボス、ほかは ふつうの敵の1戦だけ */
+    for(let f=14;f>=0;f--){const p=P[f],clr=f<best,isH=here&&here.f===f,last=f===14,gf=f%5===4;
+      rows+=`<div class="mp-row${clr?' clr':''}${isH?' here':''}${last?' last':''}${gf?' gf':''}">
 <div class="mp-f"><b>${f+1}</b><small>階</small></div>
-<div class="mp-n${isH&&here.b===0?' now':''}"><div class="mp-sp">${p.n.map(x=>cv(x.e)).join('')}</div><small>${p.n.length>1?p.n.length+'体 ':''}HP ${N(hpOf(L,f,false,false,p.n[0].hv,p.n.length))}</small></div>
-<div class="mp-ar">›</div>
-<div class="mp-g${last?' boss':''}${isH&&here.b===1?' now':''}">${cv(p.g.e,'g')}<span><b>${p.g.e.name}</b><small>${last?'ラスボス':'階層の主'}　HP ${N(hpOf(L,f,true,last,p.g.hv,1))}</small></span></div>
-<div class="mp-ic">${p.shop[0]||p.shop[1]?`<img src="${PIC('it_coin')}" alt="商人">`:''}${p.sin?'<i class="sin">罪</i>':''}${clr?'<i class="ok">✓</i>':''}</div></div>`}
+${gf?`<div class="mp-g${last?' boss':''}${isH?' now':''}">${cv(p.g.e,'g')}<span><b>${p.g.e.name}</b><small>${last?'ラスボス':'階層の主'}　HP ${N(hpOf(L,f,true,last,p.g.hv,1))}</small></span></div>`
+:`<div class="mp-g mp-nn${isH?' now':''}"><div class="mp-sp">${p.n.map(x=>cv(x.e)).join('')}</div><span><b>${p.n.map(x=>x.e.name).join('・')}</b><small>${p.n.length>1?p.n.length+'体 ':''}HP ${N(hpOf(L,f,false,false,p.n[0].hv,p.n.length))}</small></span></div>`}
+<div class="mp-ic">${p.shop[gf?1:0]?`<img src="${PIC('it_coin')}" alt="商人">`:''}${p.sin?'<i class="sin">罪</i>':''}${clr?'<i class="ok">✓</i>':''}</div></div>`}
     const old=document.getElementById('mpModal');if(old)old.remove();
     const d=document.createElement('div');d.id='mpModal';
     d.innerHTML=`<div class="mp-box"><button class="mp-x" aria-label="とじる">×</button><div class="mp-t">地図</div>
@@ -101,12 +101,13 @@ const st=document.createElement('style');st.id='mapCSS';st.textContent=`
 .mp-f b{font-size:15px;color:#fff}.mp-f small{font-size:9px}
 .mp-row.here .mp-f{background:#ffe08a}.mp-row.here .mp-f b,.mp-row.here .mp-f small{color:#1a1020}
 .mp-n{display:flex;flex-direction:column;align-items:center;flex:none;min-width:72px;padding:2px;border-radius:8px}
-.mp-sp{display:flex}.mp-cv{width:34px;height:34px;object-fit:contain}
+.mp-sp{display:flex}.mp-cv{width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
 .mp-n small,.mp-g small{font-size:10px;color:#cbb;white-space:nowrap}
 .mp-ar{color:#c9a24a;font-size:18px;flex:none}
 .mp-g{display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:2px 4px;border-radius:8px}
 .mp-g .mp-cv{width:46px;height:46px;flex:none}.mp-g span{display:flex;flex-direction:column;min-width:0}
 .mp-g b{font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-nn .mp-sp{flex:none}.mp-nn .mp-cv{width:36px!important;height:36px!important}.mp-row.gf{border-color:#c9a24a;background:linear-gradient(90deg,rgba(70,40,10,.9),rgba(14,9,24,.9))}.mp-row.gf.last{border-color:#ff5070;background:linear-gradient(90deg,rgba(90,10,40,.9),rgba(14,9,24,.9))}
 .mp-g.boss b{color:#ff8098}
 .mp-n.now,.mp-g.now{background:rgba(255,224,138,.18);box-shadow:inset 0 0 0 2px #ffe08a}
 .mp-ic{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;width:26px}

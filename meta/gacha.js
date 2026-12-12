@@ -162,6 +162,8 @@ EQ.gacha=function(n){return G.pullEq(n)};
 /* =================================================================== 敵のドロップ：NとRだけ */
 EQ.dropScreen=async function(f,guard){if(Math.random()>(guard?.7:.25))return;
   const r=Math.random()<(guard?.35:.15)+.02*f?1:0,pool=EQSL.concat(['pet','bless']),s=pool[Math.random()*pool.length|0],it=getItem(s,r);snd('upgrade');
+  /* 2026-12-13 オーナー「勝手にドロップしたみたいな感じでいい」：止まる画面（OK）はやめて、上に知らせが出るだけ */
+  if(typeof dropNote==='function'){dropNote(META.img(EQ.img(it))||'',`装備：【${RN[r]}】${EQ.NM[s][r]}`,it.dup?`かぶり → 強化石 ${it.dup}こ`:'ホームの「装備」で付けられる');return}
   await story(it.dup?'装備を見つけた！（かぶり）':'装備を手に入れた！',it.dup?`【${RN[r]}】${EQ.NM[s][r]}（${EQ.sname(s)}）\nもう持っているので、強化石 ${it.dup}こ になった。\n\n強化石は「装備」の強化で使える`:`【${RN[r]}】${EQ.NM[s][r]}（${EQ.sname(s)}）\n${EQ.fmt(EQ.st(it))}\n\nホームの「装備」で付けられる\n（SR・SSRはガチャだけで出る）`,['OK'],{img:EQ.img(it)})};
 
 /* =================================================================== ショップ：ガチャ */
