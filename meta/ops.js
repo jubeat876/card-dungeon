@@ -1,4 +1,4 @@
-/* meta/ops.js ― 五界の札使い 2026-12-12「運営と安全（サーバーなしでできること）」その2
+/* meta/ops.js ― ディメンション・ラビリンス 2026-12-12「運営と安全（サーバーなしでできること）」その2
    ・運営設定ファイル data/ops.json を、ゲームを開いたときに読む（5分ごと・画面にもどったときにも読みなおす）。
      読めなかったら、ふつうに遊べる（ぜんぶ OFF とおなじ）。持ち主は GitHub でこのファイルだけ書きかえれば、動きを変えられる：
        maintenance：メンテナンス中の画面（遊べなくする）　stop：機能ごとの緊急停止（ガチャ・ショップの購入・交換所・ランキング報酬・専用ダンジョン）
@@ -119,7 +119,7 @@ function maintUI(){let d=document.getElementById('opsMaint');if(!OPS.maint()){if
   const m=OPS.cfg.maintenance,u=tParse(m.until,true),bg=PIC('title_bg','home_bg');
   if(!d){d=document.createElement('div');d.id='opsMaint';document.body.appendChild(d);['pointerdown','pointerup','click','touchstart','keydown','wheel'].forEach(t=>d.addEventListener(t,e=>{if(!e.target.closest||!e.target.closest('.om-r'))e.stopPropagation()},true));try{BGM.stop()}catch(e){}}
   d.style.backgroundImage=bg?`linear-gradient(rgba(8,5,14,.78),rgba(8,5,14,.9)),url(${bg})`:'';
-  d.innerHTML=`<div class="om-box"><b class="om-t">メンテナンス中</b><div class="om-m">${nl(m.msg||'ただいまメンテナンス中です。\nしばらくお待ちください。')}</div>${u!=null&&!Number.isNaN(u)?`<div class="om-u">終了予定　${eFmt(m.until,1)}</div>`:''}<button class="om-r">もう一度ためす</button><small>五界の札使い ver.${esc(VER)}</small></div>`;
+  d.innerHTML=`<div class="om-box"><b class="om-t">メンテナンス中</b><div class="om-m">${nl(m.msg||'ただいまメンテナンス中です。\nしばらくお待ちください。')}</div>${u!=null&&!Number.isNaN(u)?`<div class="om-u">終了予定　${eFmt(m.until,1)}</div>`:''}<button class="om-r">もう一度ためす</button><small>ディメンション・ラビリンス ver.${esc(VER)}</small></div>`;
   d.querySelector('.om-r').onclick=()=>{try{SFX.click()}catch(e){}OPS.load()}}
 addEventListener('keydown',e=>{if(document.getElementById('opsMaint')||document.getElementById('opsTab'))stop(e)},true);
 
@@ -243,7 +243,7 @@ ${left>1?'<button class="m-buy" data-a="all">まとめて受け取る</button>':
 const UI={
   copy(t){const ok=()=>HUB.toast('コピーした');const fb=()=>{try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok()}catch(e){HUB.toast('コピーできなかった')}};
     try{if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb()}catch(e){fb()}},
-  head(){return `五界の札使い ver.${VER}（セーブの形 ${window.SAVE_FMT||'?'}）／サーバー JP${LS.srv}／${tFmt(Date.now(),1)}\n端末：${navigator.userAgent}`},
+  head(){return `ディメンション・ラビリンス ver.${VER}（セーブの形 ${window.SAVE_FMT||'?'}）／サーバー JP${LS.srv}／${tFmt(Date.now(),1)}\n端末：${navigator.userAgent}`},
   payPop(){const a=PAY.all().slice().reverse(),tot=a.reduce((s,x)=>s+(+x.yen||0),0);
     META.pop(`<div class="m-t">購入履歴</div><div class="m-note2">お金で買ったもの（いまはテスト購入）。<br>バックアップで元に戻しても消えない</div>
 <div class="m-list hb-scroll ops-pl">${a.map(x=>`<div class="m-row2"><div class="m-qn">${esc(x.n)}<small><br>${tFmt(+x.t||0,1)}・JP${+x.srv||1}${x.test?'・テスト':''}</small></div><b class="m-v">¥${N(x.yen)}</b></div>`).join('')||'<div class="m-note2">まだ購入はありません</div>'}</div>
@@ -278,7 +278,7 @@ OPS.UI=UI;
   if(l&&!l.querySelector('[data-a=ops-pay]')){const ref=l.querySelector('[data-a=title]');
     [['ops-news','お知らせ',()=>OPS.newsPop()],['ops-pay','購入履歴',()=>UI.payPop()],['ops-bak','バックアップ（元に戻す）',()=>UI.bakPop()],['ops-err','エラーログ',()=>UI.errPop()]].forEach(([a,t,f])=>{
       const b=document.createElement('button');b.className='m-mi ops-mi';b.dataset.a=a;b.textContent=t;l.insertBefore(b,ref||null);b.onclick=()=>{META.sfx();d.remove();f()}});
-    d.querySelectorAll('.m-note2').forEach(v=>{if(/ver\./.test(v.textContent))v.textContent=`五界の札使い　ver.${VER}`})}}catch(e){}return r}}
+    d.querySelectorAll('.m-note2').forEach(v=>{if(/ver\./.test(v.textContent))v.textContent=`ディメンション・ラビリンス　ver.${VER}`})}}catch(e){}return r}}
 {const _pe=META.p_event;if(typeof _pe==='function')META.p_event=function(){const r=_pe.apply(this,arguments);try{const E=OPS.events();OPS.see('ev');
   if(E.length){const d=lastModal(),t=d&&d.querySelector('.m-t');if(t)t.insertAdjacentHTML('afterend',`<div class="m-list ops-evl">${E.map(x=>`<div class="m-row2"><div class="m-qn"><b>${esc(x.title)}</b>${x.text?`<small><br>${nl(x.text)}</small>`:''}${OPS.period(x)?`<small><br>${OPS.period(x)}</small>`:''}</div><b class="m-v">開催中</b></div>`).join('')}</div>`)}}catch(e){}return r}}
 {const _rs=META.r_shop;META.r_shop=function(){const r=_rs.apply(this,arguments);try{OPS.shopUI()}catch(e){B.log('error',e.message,'ops shopUI')}return r}}

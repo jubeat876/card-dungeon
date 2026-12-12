@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>五界の札使い</title>
+<title>ディメンション・ラビリンス</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0b0812;color:#eee;font-family:"Hiragino Sans",sans-serif;min-height:100vh;overflow-x:hidden;user-select:none}
@@ -2383,7 +2383,7 @@ const META={
      this.pop(`<img class="m-evbig" src="${this.img('ev_banner')}"><div class="m-t">${dec?'冬の札まつり':(new Date().getMonth()+1)+'月イベント'}</div>${dec?`<div class="m-note2">12月1日〜12月31日</div><div class="m-list"><div class="m-row2"><div class="m-qn">期間中、ログインボーナスが2倍</div><b class="m-v">開催中</b></div><div class="m-row2${e.got?' off':''}"><div class="m-qn">12月に冒険を5回<div class="m-qb"><i style="width:${v/5*100}%"></i></div><small>${v}/5</small></div><button class="m-buy s" data-a="ev"${v>=5&&!e.got?'':' disabled'}><img src="${this.img('cr_1')}">100${e.got?' ✓':''}</button></div></div>`:'<div class="m-note2">準備中</div>'}`,
      d=>{const b=d.querySelector('[data-a=ev]');if(b)b.onclick=()=>{const e=this.evGet();if(e.got||(e.adv||0)<5)return;e.got=1;LS.set('k52_ev',JSON.stringify(e));this.addCr(100);this.sfx();d.remove();this.p_event();this.top()}})},
    /* ---- menu */
-   p_menu(){this.pop(`<div class="m-t">メニュー</div><div class="m-mlist"><button class="m-mi" data-a="snd">サウンド：${typeof muted!=='undefined'&&muted?'OFF':'ON'}</button>${window.GFX?`<button class="m-mi" data-a="fx">エフェクト：${GFX.on()?'ON':'OFF'}</button>`:''}<button class="m-mi" data-a="how">あそびかた</button><button class="m-mi" data-a="title">タイトルへ</button></div><div class="m-note2">五界の札使い　ver.2026.12</div>`,
+   p_menu(){this.pop(`<div class="m-t">メニュー</div><div class="m-mlist"><button class="m-mi" data-a="snd">サウンド：${typeof muted!=='undefined'&&muted?'OFF':'ON'}</button>${window.GFX?`<button class="m-mi" data-a="fx">エフェクト：${GFX.on()?'ON':'OFF'}</button>`:''}<button class="m-mi" data-a="how">あそびかた</button><button class="m-mi" data-a="title">タイトルへ</button></div><div class="m-note2">ディメンション・ラビリンス　ver.2026.12</div>`,
      d=>{d.querySelector('[data-a=snd]').onclick=()=>{try{$('muteBtn').click()}catch(e){}d.remove();this.p_menu()};
        const fb=d.querySelector('[data-a=fx]');if(fb)fb.onclick=()=>{this.sfx();GFX.set(!GFX.on());d.remove();this.p_menu()};
        d.querySelector('[data-a=how]').onclick=()=>{this.sfx();d.remove();this.pop(`<div class="m-t">あそびかた</div><div class="m-how">手札から札をえらんで役をつくり、敵を攻撃。\n強い役ほど大ダメージ。\n全十五階層の迷宮の奥をめざそう。</div>`)};

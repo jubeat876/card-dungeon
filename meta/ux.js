@@ -111,7 +111,7 @@ addEventListener('pointerdown',e=>{if(e.button>0)return;UX.tap={x:e.clientX,y:e.
 /* =================================================================== タイトル：ゲームの5人を並べる */
 const ORD=['tarot','mahjong','trump','colors','hana'];
 UX.lineup=function(){const t=document.getElementById('m-title');if(!t||t.querySelector('.ux-tl'))return;const ks=ORD.filter(k=>typeof CHARS!=='undefined'&&CHARS[k]);if(!ks.length)return;
-  t.insertAdjacentHTML('afterbegin',`<div class="ux-tl">${IMG('title_logo')?`<img class="ux-logo" src="${IMG('title_logo')}" alt="五界の札使い">`:''}<div class="ux-line">${ks.map((k,i)=>`<div class="ux-ch c${i}" style="--c:${CHARS[k].col}"><i></i><img src="${PIC('mo_'+k+'_idle',CHARS[k].img)}" alt="${CHARS[k].n}"></div>`).join('')}</div></div>`)};
+  t.insertAdjacentHTML('afterbegin',`<div class="ux-tl">${IMG('title_logo')?`<img class="ux-logo" src="${IMG('title_logo')}" alt="ディメンション・ラビリンス">`:''}<div class="ux-line">${ks.map((k,i)=>`<div class="ux-ch c${i}" style="--c:${CHARS[k].col}"><i></i><img src="${PIC('mo_'+k+'_idle',CHARS[k].img)}" alt="${CHARS[k].n}"></div>`).join('')}</div></div>`)};
 {const _t=META.title;META.title=function(){const r=_t.apply(this,arguments);UX.lineup();return r}}
 {const _bg=META.bg;META.bg=function(t){_bg.apply(this,arguments);if(t==='title'&&IMG('home_bg')&&document.querySelector('#m-title .ux-tl')){const b=this.el().querySelector('.m-bg');b.style.backgroundImage=`url(${IMG('home_bg')})`}}}
 {const m=document.getElementById('meta');if(m&&m.classList.contains('title')){UX.lineup();META.bg('title')}}
