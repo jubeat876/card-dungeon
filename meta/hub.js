@@ -11,7 +11,7 @@ if(typeof META==='undefined'||typeof EQ==='undefined'||typeof LS==='undefined')r
 /* ---------- 小道具 ---------- */
 const J=(k,d)=>{try{const v=JSON.parse(LS.get(k));return v==null?d:v}catch(e){return d}};
 const SV=(k,v)=>LS.set(k,JSON.stringify(v));
-const N=n=>Math.round(+n||0).toLocaleString();
+const N=n=>NUM(n);/* 2026-12-13：万・億で（card-dungeon.html の NUM） */
 const IMG=k=>META.img(k);
 const PIC=(...ks)=>{for(const k of ks){const s=IMG(k);if(s)return s}return ''};
 const snd=(n,...a)=>{try{SFX[n](...a)}catch(e){}};
@@ -247,7 +247,7 @@ HUB.patch=function(m){if(m.dataset.hub)return;m.dataset.hub='1';
   if(!META.QUESTS.some(q=>q.id==='tower'))META.QUESTS.push({id:'tower',n:'道化師の塔に挑む',k:'tower',goal:1,cr:20},{id:'dgn',n:'日替わりダンジョンに2回挑む',k:'dgn',goal:2,cr:20},{id:'train',n:'トレーニングする',k:'train',goal:1,cr:10});
 };
 HUB.topExtra=function(){const m=document.getElementById('meta');if(!m||m.style.display==='none')return;
-  const g=m.querySelector('#m-top .m-gd b');if(g)g.textContent=this.gold()>=1e6?(this.gold()/1e4).toFixed(0)+'万':N(this.gold());
+  const g=m.querySelector('#m-top .m-gd b');if(g)g.textContent=N(this.gold());
   const dot=(sel,on)=>{const d=m.querySelector(sel);if(d)d.style.display=on?'block':'none'};
   const tw=this.tw(),dg=this.dg();
   dot('#m-nav [data-t=shop] .m-dot',this.sdLeft(this.PACKS[0])>0);

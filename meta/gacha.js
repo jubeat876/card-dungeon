@@ -14,7 +14,7 @@
 if(typeof META==='undefined'||typeof EQ==='undefined'||!window.HUB||typeof LS==='undefined')return;
 const J=(k,d)=>{try{const v=JSON.parse(LS.get(k));return v==null?d:v}catch(e){return d}};
 const SV=(k,v)=>LS.set(k,JSON.stringify(v));
-const N=n=>Math.round(+n||0).toLocaleString();
+const N=n=>NUM(n);/* 2026-12-13：万・億で（card-dungeon.html の NUM） */
 const IMG=k=>META.img(k);
 const PIC=(...ks)=>{for(const k of ks){const s=IMG(k);if(s)return s}return ''};
 const snd=(n,...a)=>{try{SFX[n](...a)}catch(e){}};
@@ -65,21 +65,27 @@ function getItem(s,r,extra){if(EQ.inv().some(x=>x.s===s&&x.r===r)){HUB.add({ston
 function getCI(k,s,r){if(CI.has(k,s,r)){HUB.add({stone:DUP[r]});return{ci:k,s,r,dup:DUP[r]}}CI.set(k,s,r,0);return{ci:k,s,r}}
 /* 新しい仲間（専用召喚の SSR の半分。まだ仲間になっていないキャラだけ：meta/roster.js） */
 function getChr(k){const c=window.CHR&&CHR.give(k);return c?{chr:c.id,ck:k,r:3}:null}
-function view(x){if(x.chr){const c=CHR.byId(x.chr);return{img:CHR.portraitSrc(c),r:3,name:c.n,badge:'仲間',chr:1,sub:`新しい仲間！ ${CHARS[x.ck].t}の札使い「${c.n}」。能力「${c.ab.n}」${c.ab.d}`}}
+/* 2026-12-13 ピース：まだ仲間でないキャラ（そのテーマ）のピースを r に応じた数（50こで交換：meta/roster.js） */
+function getPc(k,r){const L=window.CHR?CHR.lockedOf(k):[];if(!L.length)return null;const c=L[Math.random()*L.length|0],n=G.PCQ[r];CHR.addPc(c.id,n);return{pc:c.id,ck:k,r,n}}
+function view(x){if(x.pc){const c=CHR.byId(x.pc),h=CHR.pc(x.pc);return{img:CHR.portraitSrc(c),r:x.r,name:c.n+'のピース',badge:'×'+x.n,pc:1,sub:`${CHARS[x.ck].t}の仲間「${c.n}」のピース ×${x.n}（いま ${h}/${CHR.PCN}）。${CHR.PCN}こで仲間にできる`}}
+  if(x.chr){const c=CHR.byId(x.chr);return{img:CHR.portraitSrc(c),r:3,name:c.n,badge:'仲間',chr:1,sub:`新しい仲間！ ${CHARS[x.ck].t}の札使い「${c.n}」。能力「${c.ab.n}」${c.ab.d}`}}
   if(x.ci)return{img:CI.img(x.ci),r:x.r,name:CI.name(x.ci,x.s,x.r),badge:CI.suit(x.ci,x.s),dup:x.dup,sub:CHARS[x.ci].n+'専用　'+CI.desc(x.ci,x.s,x.r,0)};
   return{img:META.eqIc(x),r:x.r,name:EQ.NM[x.s][x.r],dup:x.dup,up:x.up,sub:EQ.sname(x.s)+'　'+EQ.fmt(EQ.st(x))}}
 
 /* =================================================================== ガチャ */
 const G={
-  ONE:150,TEN:1500,W:[55,30,12,3],VID:4,PITY:{sr:10,ssr:50},AD:5,CHR_P:.5,/* 専用召喚の SSR のうち、新しい仲間になる割合（まだ仲間になっていないキャラがいるときだけ） */
-  T:[{id:'eq',n:'装備召喚',t:'装備',sub:'武器・頭・体・手袋・靴・指輪・デッキ'},{id:'pet',n:'ペット召喚',t:'ペット',sub:'いっしょに戦う相棒'},{id:'bless',n:'加護召喚',t:'加護',sub:'星・月・太陽・世界の加護'},{id:'ch',n:'専用召喚',t:'専用',sub:'キャラだけの札の力・SSRで新しい仲間'}],
+  ONE:150,TEN:1500,W:[55,30,12,3],VID:4,PITY:{sr:10,ssr:50},AD:5,CHR_P:.5,/* 専用召喚の SSR のうち、新しい仲間（まるごと）になる割合（まだ仲間になっていないキャラがいるときだけ） */
+  PC_P:.5,PCQ:[1,2,5,10],/* 2026-12-13 専用召喚：まるごと以外の結果の半分はピース（N1・R2・SR5・SSR10こ）。のこりは専用の札の力 */
+  T:[{id:'eq',n:'装備召喚',t:'装備',sub:'武器・頭・体・手袋・靴・指輪・デッキ'},{id:'pet',n:'ペット召喚',t:'ペット',sub:'いっしょに戦う相棒'},{id:'bless',n:'加護召喚',t:'加護',sub:'星・月・太陽・世界の加護'},{id:'ch',n:'専用召喚',t:'専用',sub:'札の力・仲間のピース（50こで新しい仲間）'}],
   tab:'eq',chK:null,
   st(){const o=J('k52_g2',{})||{};o.p=o.p&&typeof o.p==='object'?o.p:{};o.vid=o.vid&&typeof o.vid==='object'?o.vid:{};if(o.d!==META.today()){o.d=META.today();o.vid={}}o.ssr=Math.max(0,+o.ssr||0);return o},
   save(o){SV('k52_g2',o)},
   vidLeft(id){return Math.max(0,this.VID-(this.st().vid[id]||0))},
   ssrN(){return this.st().ssr},
   pity(id){if(id==='eq'){const g=HUB.gp();return{sr:g.sr,ssr:g.up}}const p=this.st().p[id]||{};return{sr:+p.sr||0,ssr:+p.ssr||0}},
-  ck(){const ks=Object.keys(CHARS).filter(k=>!META.locked(k));let k=this.chK||HUB.fk();if(!ks.includes(k))k=ks[0]||'trump';return this.chK=k},
+  /* 2026-12-13 まだ使えないテーマも引ける（仲間が出たら、そのテーマは すぐ使える） */
+  cks(){return Object.keys(CHARS)},
+  ck(){const ks=this.cks();let k=this.chK||HUB.fk();if(!ks.includes(k))k=ks[0]||'trump';return this.chK=k},
   /* ---- 引く ---- */
   pullEq(n,o){o=o||{};const g=HUB.gp(),up=HUB.upSlots(),out=[];
     for(let i=0;i<n;i++){
@@ -92,13 +98,33 @@ const G={
       out.push(getItem(s,r,{up:isUp}))}
     SV('k52_gacha',g);return out},
   pullX(id,n,o){o=o||{};const s0=this.st(),p=s0.p[id]=Object.assign({sr:0,ssr:0},s0.p[id]),out=[],k=id==='ch'?this.ck():null;
-    const one=r=>id==='ch'?(r===3&&window.CHR&&CHR.lockedOf(k).length&&Math.random()<this.CHR_P&&getChr(k))||getCI(k,Math.random()*4|0,r):getItem(id,r);
+    const one=r=>id==='ch'?(r===3&&window.CHR&&CHR.lockedOf(k).length&&Math.random()<this.CHR_P&&getChr(k))||(Math.random()<this.PC_P&&getPc(k,r))||getCI(k,Math.random()*4|0,r):getItem(id,r);
     for(let i=0;i<n;i++){if(o.ssr){out.push(one(3));continue}
       p.sr++;p.ssr++;let r=EQ.roll(this.W);
       if(r<2&&(p.sr>=this.PITY.sr||(n>=10&&i===n-1&&!out.some(x=>x.r>=2))))r=2;
       if(p.ssr>=this.PITY.ssr)r=3;if(r>=2)p.sr=0;if(r===3)p.ssr=0;out.push(one(r))}
     this.save(s0);return out},
   pull(id,n,o){return id==='eq'?this.pullEq(n,o):this.pullX(id,n,o)},
+  /* ---- 2026-12-13「ガチャリスト」：出るもの全部と、1回あたりの確率（％）。上の引くしくみ（W・UP・CHR_P・PC_P）から計算するので、表示と中身がずれない ---- */
+  rates(id){const W=this.W,rows=[],add=(r,img,name,p,o)=>rows.push(Object.assign({r,imgs:[].concat(img).filter(Boolean),name,p},o||{}));
+    if(id==='eq'){const up=HUB.upSlots();for(let r=0;r<4;r++)for(const s of EQSL){const u=r===3&&up.includes(s),p=r<3?W[r]/EQSL.length:W[3]*(.5*(u?1/up.length:0)+.5/EQSL.length);
+        add(r,META.eqIc({s,r}),EQ.NM[s][r],p,{tag:u?'UP':EQ.sname(s)})}}
+    else if(id==='pet'||id==='bless'){for(let r=0;r<4;r++)add(r,META.eqIc({s:id,r}),EQ.NM[id][r],W[r],{tag:id==='pet'?'ペット':'加護'})}
+    else{const k=this.ck(),L=window.CHR?CHR.lockedOf(k):[];
+      for(let r=0;r<4;r++){let b=W[r];
+        if(r===3&&L.length){const w=b*this.CHR_P;L.forEach(c=>add(3,CHR.portraitSrc(c),c.n,w/L.length,{tag:'仲間まるごと',chr:1}));b-=w}
+        if(L.length){add(r,L.map(c=>CHR.portraitSrc(c)),`仲間のピース ×${this.PCQ[r]}`,b*this.PC_P,{tag:'だれか1人',pc:1});b*=1-this.PC_P}
+        for(let s=0;s<4;s++)add(r,CI.img(k),CI.name(k,s,r),b/4,{tag:CI.suit(k,s),sub:CI.desc(k,s,r,0)})}}
+    return rows},
+  infoPop(id){const T=this.T.find(x=>x.id===id)||this.T[0],rows=this.rates(id),k=id==='ch'?this.ck():null,eq=id==='eq';
+    const f=p=>{const s=p>=1?p.toFixed(2):p>=.1?p.toFixed(3):p.toFixed(4);return s.replace(/\.?0+$/,'')};
+    const pi=eq?{sr:HUB.GP.sr,ssr:HUB.GP.up}:{sr:this.PITY.sr,ssr:this.PITY.ssr};
+    const sec=r=>{const a=rows.filter(x=>x.r===r);return a.length?`<div class="gi-sec q${r}"><div class="gi-h"><b>${RN[r]}</b><span>合計 ${f(a.reduce((t,x)=>t+x.p,0))}%</span></div>${a.map(x=>`<div class="gi-it${x.chr?' chr':''}${x.pc?' pc':''}"><span class="gi-pic${x.imgs.length>1?' n':''}">${x.imgs.slice(0,5).map(s=>`<img src="${s}" alt="">`).join('')}</span><span class="gi-nm"><b>${x.name}</b><small>${x.tag||''}</small></span><em>${f(x.p)}%</em></div>`).join('')}</div>`:''};
+    const L=k&&window.CHR?CHR.lockedOf(k):[];
+    META.pop(`<div class="m-t">${T.n}の内容</div>${k?`<div class="gi-k" style="--c:${CHARS[k].col}"><img src="${CI.img(k)}" alt=""><b>${CHARS[k].t}</b>${META.locked(k)?'<small>まだ使えない世界：仲間が出たら すぐ使える</small>':''}</div>`:''}
+<div class="gi-rr">${[3,2,1,0].map(r=>`<span class="q${r}">${RN[r]} <b>${this.W[r]}%</b></span>`).join('')}</div>
+<div class="gi-n">・${pi.sr}回以内に SR以上 確定・${pi.ssr}回以内に ${eq?'UP装備（SSR）':'SSR'} 確定<br>・10連は SR以上が1つ確定${eq?`<br>・SSRの半分以上は UP装備（${HUB.upSlots().map(s=>EQ.NM[s][3]).join('・')}）<br>・${HUB.GP.sel}回ごとに UP装備選択券`:''}${k&&L.length?`<br>・SSRの${Math.round(this.CHR_P*100)}%は まだいない仲間（まるごと）。ほかの結果の${Math.round(this.PC_P*100)}%は 仲間のピース（${CHR.PCN}こで仲間に）`:''}${k&&!L.length?'<br>・この世界の仲間は全員そろっている（ピースは出ない）':''}<br>・持っているものが出たら強化石に（N${DUP[0]}・R${DUP[1]}・SR${DUP[2]}・SSR${DUP[3]}）</div>
+<div class="gi-body">${[3,2,1,0].map(sec).join('')}</div><div class="gi-n">％は1回あたり（天井・10連の確定は入れていない）</div>`,d=>d.classList.add('gi-pop'))},
   pay(n){const m=HUB.mat(),c=n>1?this.TEN:this.ONE;if(m.ticket>=n){HUB.add({ticket:n},-1);return true}if(META.cr()>=c){META.addCr(-c);return true}return false},
   run(id,n,o){const out=this.pull(id,n,o);this.reRender();this.show(out)},
   reRender(){try{if(META.tab==='shop'&&document.getElementById('m-shop').classList.contains('on'))META.r_shop()}catch(e){}},
@@ -106,8 +132,8 @@ const G={
   show(out){const best=Math.max(...out.map(x=>x.r)),d=document.createElement('div');d.className='g-fx q'+best;d.innerHTML=`<img src="${PIC('gacha_orb','cr_3')}" alt="">`;META.el().appendChild(d);snd('combo',best*2+3);
     fx('summon_gate',d.querySelector('img'),{size:420});setTimeout(()=>{d.remove();this.resPop(out)},1500)},
   resPop(out){const vs=out.map(view),dup=vs.reduce((a,v)=>a+(v.dup||0),0);snd('upgrade');
-    META.pop(`<div class="m-t">${out.length>1?'10連 召喚結果':'召喚結果'}</div><div class="g-res${vs.length>1?' many':''}">${vs.map((v,i)=>`<div class="g-card q${v.r}${v.up?' up':''}${v.dup?' dup':''}${v.chr?' chr':''}" style="animation-delay:${i*.12}s"><img src="${v.img}" alt="">${v.badge?`<span class="g2-bd">${v.badge}</span>`:''}<i>${RN[v.r]}</i>${v.up?'<u>UP</u>':''}<b>${v.name}</b>${v.dup?`<s>強化石+${v.dup}</s>`:''}</div>`).join('')}</div>
-${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので、強化石になった':vs[0].sub}</div>`:''}${dup&&vs.length>1?`<div class="m-note2">かぶり → 強化石 +${dup}</div>`:''}${out.some(x=>x.chr)?`<div class="m-note2 g2-newc">新しい仲間！ ホームの「キャラ変更」か「キャラ紹介」でえらべる</div>`:''}${out.some(x=>x.ci)?'<div class="m-note2">専用の札の力は、持っているだけで効く（「装備」の「専用」で強化）</div>':out.some(x=>x.chr)?'':'<div class="m-note2">「装備」タブで付けられる</div>'}`);
+    META.pop(`<div class="m-t">${out.length>1?'10連 召喚結果':'召喚結果'}</div><div class="g-res${vs.length>1?' many':''}">${vs.map((v,i)=>`<div class="g-card q${v.r}${v.up?' up':''}${v.dup?' dup':''}${v.chr?' chr':''}${v.pc?' pc':''}" style="animation-delay:${i*.12}s"><img src="${v.img}" alt="">${v.badge?`<span class="g2-bd">${v.badge}</span>`:''}<i>${RN[v.r]}</i>${v.up?'<u>UP</u>':''}<b>${v.name}</b>${v.dup?`<s>強化石+${v.dup}</s>`:''}</div>`).join('')}</div>
+${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので、強化石になった':vs[0].sub}</div>`:''}${dup&&vs.length>1?`<div class="m-note2">かぶり → 強化石 +${dup}</div>`:''}${out.some(x=>x.chr)?`<div class="m-note2 g2-newc">新しい仲間！ ホームの「キャラ変更」か「キャラ紹介」でえらべる</div>`:''}${out.some(x=>x.pc)?`<div class="m-note2 g2-newc">ピースが${CHR.PCN}こ たまると仲間にできる（専用召喚の画面か「キャラ変更」で交換）</div>`:''}${out.some(x=>x.ci)?'<div class="m-note2">専用の札の力は、持っているだけで効く（「装備」の「専用」で強化）</div>':out.some(x=>x.chr||x.pc)?'':'<div class="m-note2">「装備」タブで付けられる</div>'}`);
     if(out.some(x=>x.r>=3))setTimeout(()=>fx('light_rain',document.querySelector('#meta .m-modal:last-child .g-res'),{size:340,theme:'holy'}),150)},
   /* ---- 動画（テスト：本番は広告SDKの動画） ---- */
   video(id){if(this.vidLeft(id)<1){HUB.toast('今日の動画は見おわった（0時に回復）');return}
@@ -171,11 +197,11 @@ HUB.sGacha=function(w){const id=G.tab,T=G.T.find(x=>x.id===id)||G.T[0],m=HUB.mat
   const btn=n=>{const tk=m.ticket>=n,c=n>1?G.TEN:G.ONE;return `<button class="m-buy g-b${n>1?' ten':''}" data-n="${n}"${tk||cr>=c?'':' disabled'}><small>${n>1?'10連・SR以上1つ確定':'1回'}</small><span><img src="${tk?ICN.ticket():ICN.cr()}" alt="">${tk?'×'+n:N(c)}</span></button>`};
   let top='';
   if(id==='eq'){const up=HUB.upSlots(),se=HUB.season(),dd=se.left>=864e5?Math.ceil(se.left/864e5)+'日':Math.max(1,Math.ceil(se.left/3.6e6))+'時間';top=`<div class="sh-up"><div class="hb-h">今シーズンのUP装備<small>更新まで ${dd}</small></div><div class="sh-ups">${up.map(s=>`<div class="sh-u q3"><img src="${IMG('eq_'+s+'_3')}" alt=""><i>UP</i><span>${EQ.NM[s][3]}</span></div>`).join('')}</div></div>`}
-  if(id==='ch'){const k=G.ck(),C=CHARS[k],n=Object.keys(CHARS).filter(x=>!META.locked(x)).length;top=`<div class="g2-chsel" style="--c:${C.col}"><button data-c="-1"${n>1?'':' disabled'}>‹</button><img src="${CI.img(k)}" alt=""><b>${C.n}</b><i>${C.t}・${CI.count(k)}/16${window.CHR?`・仲間 ${CHR.ownedOf(k).length}/${CHR.list(k).length}`:''}</i><button data-c="1"${n>1?'':' disabled'}>›</button></div>`}
+  if(id==='ch'){const k=G.ck(),C=CHARS[k],n=G.cks().length;top=`<div class="g2-chsel" style="--c:${C.col}"><button data-c="-1"${n>1?'':' disabled'}>‹</button><img src="${CI.img(k)}" alt=""><b>${C.n}</b><i>${C.t}・${CI.count(k)}/16${window.CHR?`・仲間 ${CHR.ownedOf(k).length}/${CHR.list(k).length}`:''}</i><button data-c="1"${n>1?'':' disabled'}>›</button></div>`}
   const g=id==='eq'?HUB.gp():null;
   w.innerHTML=`<div class="g2-tabs">${G.T.map(x=>`<button data-g="${x.id}" class="${x.id===id?'on':''}"><img src="${G.icon(x.id)}" alt=""><span>${x.t}</span>${G.vidLeft(x.id)?`<i class="g2-vd">▶${G.vidLeft(x.id)}</i>`:''}</button>`).join('')}</div>
 ${G.saleBanner()}${top}
-<div class="g-ban g2-ban">${G.banner(id)}<div class="g-tt"><b>${T.n}</b><small>${T.sub}</small></div></div>
+<div class="g-ban g2-ban">${G.banner(id)}<div class="g-tt"><b>${T.n}</b><small>${T.sub}</small></div><button class="g2-i s2-i" data-i="${id}" aria-label="ガチャの内容">i</button></div>
 <div class="sh-pity"><div>・あと <b>${Math.max(1,(id==='eq'?HUB.GP.sr:G.PITY.sr)-pi.sr)}</b> 回以内に SR以上 確定</div><div>・あと <b>${Math.max(1,(id==='eq'?HUB.GP.up:G.PITY.ssr)-pi.ssr)}</b> 回以内に ${id==='eq'?'UP装備（SSR）':'SSR'} 確定</div></div>
 <div class="g-rate">${RN.map((n,i)=>`<span class="q${i}">${n} ${G.W[i]}%</span>`).join('')}</div>
 <div class="g-btns">${btn(1)}${btn(10)}</div>
@@ -188,8 +214,9 @@ ${id==='ch'?`<div class="hb-sec"><span>${CHARS[G.ck()].n}の専用の札（タ�
   w.querySelectorAll('.g-b').forEach(b=>b.onclick=()=>{const n=+b.dataset.n;if(!G.pay(n))return;META.sfx();G.run(id,n)});
   const v=w.querySelector('[data-a=vid]');if(v)v.onclick=()=>{META.sfx();G.video(id)};
   const s=w.querySelector('[data-a=ssr]');if(s)s.onclick=()=>{const o=G.st();if(o.ssr<1)return;o.ssr--;G.save(o);META.sfx();G.run(id,1,{ssr:1})};
+  w.querySelectorAll('[data-i]').forEach(b=>b.onclick=e=>{e.stopPropagation();META.sfx();G.infoPop(b.dataset.i)});
   const se=w.querySelector('[data-a=sel]');if(se)se.onclick=()=>{META.sfx();HUB.selPop(w)};
-  w.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{META.sfx();const ks=Object.keys(CHARS).filter(x=>!META.locked(x)),i=ks.indexOf(G.ck());G.chK=ks[(i+ +b.dataset.c+ks.length)%ks.length];HUB.sGacha(w)});
+  w.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{META.sfx();const ks=G.cks(),i=ks.indexOf(G.ck());G.chK=ks[(i+ +b.dataset.c+ks.length)%ks.length];HUB.sGacha(w)});
   w.querySelectorAll('.g2-ci').forEach(b=>b.onclick=()=>{META.sfx();G.ciPop(G.ck(),+b.dataset.s,+b.dataset.r)})};
 HUB.selPop=function(w){const up=this.upSlots();META.pop(`<div class="m-t">UP装備選択券</div><div class="m-note2">好きなUP装備（SSR）を1つえらぶ<br>（持っているものは強化石${DUP[3]}こ になる）</div><div class="sh-ups">${up.map(s=>`<button class="sh-u q3" data-s="${s}"><img src="${IMG('eq_'+s+'_3')}" alt=""><i>UP</i><span>${EQ.NM[s][3]}</span></button>`).join('')}</div>`,
   d=>d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const g=this.gp();if(g.selT<1)return;g.selT--;SV('k52_gacha',g);const it=getItem(b.dataset.s,3,{up:true});d.remove();G.reRender();G.resPop([it])}))};
@@ -258,5 +285,31 @@ const st=document.createElement('style');st.id='gachaCSS';st.textContent=`
 @keyframes g2N{0%{opacity:0;transform:translateY(-30px) scale(.8)}10%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 #m-gear .t-body{height:330px}
 #m-gear .t-col .t-slot{width:56px;height:56px;margin-bottom:12px}
+/* 2026-12-13 ガチャの内容（i） */
+.gi-pop .m-box{width:min(94vw,440px);max-width:440px}
+.gi-k{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:-2px 0 4px}
+.gi-k img{width:40px;height:40px;object-fit:cover;object-position:50% 8%;border-radius:50%;border:2px solid var(--c)}
+.gi-k b{font-size:17px;color:#fff}.gi-k small{flex-basis:100%;font-size:13px;color:#ffc6e4}
+.gi-rr{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:4px 0}
+.gi-rr span{font-size:13px;font-weight:900;color:var(--rc);padding:1px 8px;border:1px solid var(--rc);border-radius:10px;background:rgba(0,0,0,.4)}
+.gi-rr b{font-size:15px}
+.gi-n{font-size:13px;line-height:1.55;color:#d8cce8;text-align:left;margin:4px 2px}
+.gi-body{max-height:min(52vh,460px);overflow-y:auto;margin:6px 0;padding-right:2px;-webkit-overflow-scrolling:touch}
+.gi-sec{margin:0 0 8px}
+.gi-h{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;justify-content:space-between;padding:3px 8px;border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 45%,#120a20),#120a20);border-left:4px solid var(--rc)}
+.gi-h b{font-size:16px;color:#fff}.gi-h span{font-size:13px;color:#fff}
+.gi-it{display:flex;align-items:center;gap:8px;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+.gi-pic{flex:none;display:flex;width:48px;height:48px;border-radius:8px;border:2px solid var(--rc);background:radial-gradient(circle,color-mix(in srgb,var(--rc) 30%,transparent),rgba(10,6,18,.9) 70%);overflow:hidden}
+.gi-pic img{width:100%;height:100%;object-fit:contain}
+.gi-pic.n{width:96px}.gi-pic.n img{flex:1;min-width:0;object-fit:cover;object-position:50% 8%}
+.gi-it.chr .gi-pic img,.gi-it.pc .gi-pic img{object-fit:cover;object-position:50% 8%}
+.gi-nm{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left;line-height:1.25}
+.gi-nm b{font-size:14px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gi-nm small{font-size:13px;color:#c9b8e0}
+.gi-it em{flex:none;font-style:normal;font-size:14px;font-weight:900;color:#ffe08a}
+.gi-it.chr{background:rgba(255,154,224,.12)}.gi-it.chr .gi-nm small{color:#ff9ae0}
+.g-card.pc{box-shadow:0 0 0 2px #ffd04a,0 0 14px #ffd04a!important}
+.g-card.pc img{object-fit:cover;object-position:50% 8%}
+#meta .g2-ban{position:relative}
+#meta .g2-i{position:absolute;right:4px;top:4px;z-index:4}
 `;document.head.appendChild(st);
 })();

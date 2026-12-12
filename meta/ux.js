@@ -111,8 +111,8 @@ addEventListener('pointerdown',e=>{if(e.button>0)return;UX.tap={x:e.clientX,y:e.
 /* =================================================================== タイトル：ゲームの5人を並べる */
 const ORD=['tarot','mahjong','trump','colors','hana'];
 /* タイトルのまとめ絵（主役5人・ChatGPT 製）：2026-12-12 オーナー「縦画面限定・縦の6枚全部いいよ」
-   data/kv/kv01〜kv06.webp（たて長の6枚）から、開くたびに1枚をランダムにえらぶ（その回はずっと同じ絵。えらんだ1枚だけ読む） */
-UX.kvs=['kv01','kv02','kv03','kv04','kv05','kv06'].map(n=>'data/kv/'+n+'.webp');
+   data/kv/kv01・02・04・05・06.webp（たて長の5枚）から、開くたびに1枚をランダムにえらぶ（その回はずっと同じ絵。えらんだ1枚だけ読む） */
+UX.kvs=['kv01','kv02','kv04','kv05','kv06'].map(n=>'data/kv/'+n+'.webp');/* 2026-12-13 オーナー「3枚目なしで」 */
 UX.kv=UX.kvs[Math.floor(Math.random()*UX.kvs.length)];
 {const im=new Image();im.decoding='async';im.src=UX.kv;UX.kvImg=im}
 const KVSRC=()=>UX.kv||'';

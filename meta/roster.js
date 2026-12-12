@@ -335,6 +335,28 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
   /* 専用召喚の SSR：まだ仲間になっていないキャラを1人（かぶらない） */
   give(k){const c=pick(this.lockedOf(k));if(!c)return null;this.own(c.id);this.faces();return c},
   drop(k){return this.give(k)},dropOk(k){return this.lockedOf(k).length>0},
+  /* ---- 2026-12-13 ピース：専用召喚でふつうに出る。50こで そのキャラと交換。¥3,600 でも買える（k52_vpc：{ID:数}） ----
+     仲間になると、そのテーマ（職業）は 塔の階を待たずに すぐ使える（META.locked は meta/frames.js） */
+  PCN:50,YEN:3600,
+  pcAll(){let o={};try{o=JSON.parse(LS.get('k52_vpc')||'{}')||{}}catch(e){}return o&&typeof o==='object'&&!Array.isArray(o)?o:{}},
+  pc(id){return Math.max(0,Math.floor(+this.pcAll()[id]||0))},
+  addPc(id,n){const o=this.pcAll();o[id]=Math.max(0,this.pc(id)+Math.floor(+n||0));LS.set('k52_vpc',JSON.stringify(o));return o[id]},
+  /* ピース50こ → 仲間。まだ仲間でない・ピースが足りるときだけ */
+  exch(id){const c=ALL[id];if(!c||c.kind!=='gacha'||this.isOwned(c)||this.pc(id)<this.PCN)return null;this.addPc(id,-this.PCN);this.own(id);this.faces();return c},
+  /* ¥3,600 で買う（テスト中は実際の支払いなし：META.confirm） */
+  buy(id,after){const c=ALL[id];if(!c||c.kind!=='gacha'||this.isOwned(c))return;
+    META.confirm({id:'vc_'+id,n:`${c.n}（${CHARS[c.k].t}の仲間）`,ic:has('mo_'+id+'_idle')?'mo_'+id+'_idle':BASE[c.k].img,yen:this.YEN,own:()=>this.isOwned(c),
+      buy:()=>{if(this.isOwned(c))return;this.own(id);this.faces();snd('upgrade');if(after)setTimeout(after,950)}})},
+  /* まだ仲間でないキャラの画面：ピース・交換・購入 */
+  getPop(id,after){const c=ALL[id];if(!c)return null;const k=c.k,own=this.isOwned(c),n=this.pc(id),N=this.PCN,a=this.abOf(c);
+    const d=META.pop(`<div class="m-t">${esc(c.n)}<small class="vs-pt">${CHARS[k].t}</small></div><div class="vs-gp" style="--vc:${c.col}"><img src="${this.thumb(c,k)}" alt=""></div>
+${a?`<div class="vs-ab"><b>${esc(a.n)}</b>${esc(a.d)}</div>`:''}
+${own?'<div class="vs-gn">もう仲間になっている</div>':`<div class="vs-pb"><span>ピース</span><div class="vs-bar"><i style="width:${Math.min(100,n/N*100)}%"></i></div><b>${n}/${N}</b></div>
+<div class="vs-bs"><button class="m-buy" data-a="ex"${n>=N?'':' disabled'}>ピース${N}こで仲間にする</button><button class="m-buy vs-yen" data-a="yen">¥${this.YEN.toLocaleString()}で仲間にする</button></div>
+<div class="vs-gn">ピースは「専用召喚」（${CHARS[k].t}）で出る。仲間になると${CHARS[k].t}は すぐ使える</div>`}`,
+      x=>{const e=x.querySelector('[data-a=ex]'),y=x.querySelector('[data-a=yen]');
+        if(e)e.onclick=()=>{const g=this.exch(id);if(!g)return;try{META.sfx()}catch(z){}x.remove();try{window.GACHA&&GACHA.resPop([{chr:id,ck:k,r:3}])}catch(z){}if(after)after()};
+        if(y)y.onclick=()=>{try{META.sfx()}catch(z){}x.remove();this.buy(id,after)}});d.classList.add('vs-pop');return d},
   /* 固有能力（テーマのもとの能力）は はじめの姿だけ。主役と仲間は自分の能力 */
   sig(k){return this.cur(k).kind==='base'},
   abOf(c){return c&&c.kind!=='base'&&c.ab?c.ab:null},
@@ -379,10 +401,10 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
   pickHTML(k){if(!R[k])return '';const cur=this.cur(k),busy=!this.canSet(k);
     return `<div class="vs-wrap"><div class="vs-h"><span>キャラをえらぶ</span><small>${this.ownedOf(k).length}/${this.list(k).length}</small></div><div class="vs-row${busy?' busy':''}" data-k="${k}">${this.list(k).map(c=>{const own=this.isOwned(c),on=c===cur;
       /* 2026-12-12 オーナー「主役とか仲間とか書いてあるのはいらない」：札（はじめ／主役／仲間）は出さない */
-      const a=this.abOf(c),sub=!own?'専用召喚で出る':a?a.s:(BASE[k].abil||[''])[0];
-      return `<button class="vs-c${on?' on':''}${own?'':' lock'}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(a?a.n+'：'+a.d:(BASE[k].abil||['',''])[1]):'専用召喚（ガチャ）のSSRで仲間になる')}"><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}</span><small>${esc(sub)}</small></button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
+      const a=this.abOf(c),pn=own?0:this.pc(c.id),sub=!own?`ピース ${pn}/${this.PCN}`:a?a.s:(BASE[k].abil||[''])[0];
+      return `<button class="vs-c${on?' on':''}${own?'':' lock'}${!own&&pn>=this.PCN?' ready':''}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(a?a.n+'：'+a.d:(BASE[k].abil||['',''])[1]):'ピース50こ か ¥3,600 で仲間になる')}"><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}</span><small>${esc(sub)}</small>${!own?`<i class="vs-pbar"><u style="width:${Math.min(100,pn/this.PCN*100)}%"></u></i>`:''}</button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
   pickBind(p,k,done){p.querySelectorAll('.vs-c').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const id=b.dataset.id,c=id==='base'?BE[k]:ALL[id];
-    if(!this.isOwned(c)){snd('deselect');b.classList.remove('nope');void b.offsetWidth;b.classList.add('nope');try{HUB.toast('専用召喚（ガチャ）のSSRで仲間になる')}catch(e){}return}
+    if(!this.isOwned(c)){try{META.sfx()}catch(e){}const pp=b.closest('.m-modal');this.getPop(id,()=>{if(pp){pp.remove();this.pickPop(k)}});return}/* 2026-12-13 まだ仲間でないキャラ：ピースで交換・¥3,600で買う */
     if(!this.canSet(k)){snd('deselect');try{HUB.toast('冒険が終わったら変えられる')}catch(e){}return}
     if(this.cur(k)===c)return;this.set(k,id);snd('upgrade');if(done)done()})},
   pickPop(k){const d=META.pop(`<div class="m-t">${CHARS[k].t}のキャラ</div>${this.pickHTML(k)}<div class="m-note2">えらんだキャラで冒険する（装備・レベルは${CHARS[k].t}でいっしょ）</div>`);d.classList.add('vs-pop');
@@ -447,6 +469,21 @@ const st=document.createElement('style');st.id='rosterCSS';st.textContent=`
 #ability .vs-gauge i{display:block;height:100%;background:linear-gradient(90deg,#ff5a3a,#ffd04a)}
 #ability .vs-nx{height:34px;width:auto}
 .g-card.chr{box-shadow:0 0 0 2px #fff,0 0 22px #ff9ae0,0 0 40px #8ae0ff!important}
+/* 2026-12-13 ピース */
+.vs-pbar{display:block;width:62px;height:5px;margin-top:3px;border-radius:3px;background:rgba(0,0,0,.6);overflow:hidden;font-style:normal}
+.vs-pbar u{display:block;height:100%;background:#ffd04a;text-decoration:none}
+#meta .vs-c.ready{border-color:#ffd04a!important;box-shadow:0 0 12px #ffd04a!important}
+#meta .vs-c.ready img{filter:grayscale(.3) brightness(.8)}
+#meta .vs-c.lock>small{font-size:11px;color:#ffe08a}
+.vs-pt{display:block;font-size:13px;color:#d8c8a0}
+.vs-gp{height:min(220px,32vh);display:flex;justify-content:center;margin:4px 0;background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--vc) 40%,transparent),transparent 65%)}
+.vs-gp img{height:100%;width:auto;filter:drop-shadow(0 4px 8px #000)}
+.vs-ab{font-size:13px;line-height:1.5;color:#e8dcc0;margin:2px 0 8px}.vs-ab b{display:block;font-size:15px;color:#ffe08a}
+.vs-pb{display:flex;align-items:center;gap:8px;justify-content:center;font-size:14px;color:#fff;margin:4px 0}
+.vs-pb b{font-size:16px;color:#ffe08a;min-width:58px}
+.vs-bar{width:150px;height:12px;border-radius:6px;background:rgba(0,0,0,.6);border:1px solid #c9a24a;overflow:hidden}.vs-bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb03a,#ffe08a)}
+.vs-bs{display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 4px}
+.vs-gn{font-size:13px;line-height:1.5;color:#cfc4e0;margin-top:4px}
 .g2-newc{color:#ffe08a!important;font-weight:900}
 `;document.head.appendChild(st);
 })();

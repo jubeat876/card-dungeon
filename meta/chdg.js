@@ -16,7 +16,7 @@
 if(typeof META==='undefined'||!window.HUB||typeof LS==='undefined'||typeof makeEnemy!=='function'||typeof GROSTER==='undefined'||typeof CHARS==='undefined')return;
 const J=(k,d)=>{try{const v=JSON.parse(LS.get(k));return v==null?d:v}catch(e){return d}};
 const SV=(k,v)=>LS.set(k,JSON.stringify(v));
-const N=n=>Math.round(+n||0).toLocaleString();
+const N=n=>NUM(n);/* 2026-12-13：万・億で（card-dungeon.html の NUM） */
 const IMG=k=>META.img(k);
 const PIC=(...ks)=>{for(const k of ks){const s=k&&IMG(k);if(s)return s}return ''};
 const snd=(n,...a)=>{try{SFX[n](...a)}catch(e){}};

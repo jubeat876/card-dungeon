@@ -85,6 +85,8 @@ window.OPSBOOT=function(L){if(LS||!L)return;LS=L;
   if(!L.del)L.del=function(k){try{localStorage.removeItem(this.key(k))}catch(e){}};
   if(!L.keys)L.keys=function(n){return keysOf(n||this.srv)};
   try{const m=/[?&]testsrv=(\d+)/.exec(location.search),n=m&&+m[1];if(n>=90&&n<=99){L.srv=n;L.test=n}}catch(e){}
+  /* 2026-12-13 オーナーのテスト用：?owner=1 は JP88（ふつうのセーブとは別。meta/owner.js が全部解禁・クリスタル 99,999） */
+  try{if(/[?&]owner=1(&|$)/.test(location.search)&&!L.test){L.srv=88;L.owner=1}}catch(e){}
   const p=pend.splice(0);p.forEach(e=>{e.srv=L.srv;logWrite(e)});
   try{boot()}catch(e){log('boot',e&&e.message,'OPSBOOT'+stk(e))}};
 Object.assign(window.OPSBOOT,{VER,FMT,ERRK,BAKK,BAKMAX,log,logRead,clearLog(){if(LS)LS.set(ERRK,'[]')},bakAll,backup,restore,checkSaves,migrate,boot,keysOf});

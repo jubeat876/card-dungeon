@@ -12,7 +12,7 @@ const G=window.GACHA,CI=window.CHARITEM;
 if(typeof META==='undefined'||!window.HUB||!G||!CI)return;
 const IMG=k=>META.img(k);
 const PIC=(...ks)=>{for(const k of ks){const s=IMG(k);if(s)return s}return ''};
-const N=n=>Math.round(+n||0).toLocaleString();
+const N=n=>NUM(n);/* 2026-12-13：万・億で（card-dungeon.html の NUM） */
 const ICN={cr:()=>PIC('cr_1'),ticket:()=>PIC('ic_ticket','it_buff')};
 const RN=EQ.RN;
 const vidAll=()=>G.T.reduce((a,x)=>a+G.vidLeft(x.id),0);
@@ -33,7 +33,8 @@ function artCSS(){if(document.getElementById('shopArt')||!IMG('fr_big'))return;
 .s2-bd{background-image:${u('bd_red')}}
 #meta #m-shop .s2 .sh-row .m-buy{border-image:${u('bt_gold')} 0 120 fill/0 26px stretch!important}
 #meta #m-shop .s2 .sh-row .m-buy:disabled{border-image-source:${u('bt_off')}!important}
-#m-dungeon .dg-card::after{background-image:${u('fr_dg')}}`;
+#m-dungeon .dg-card::after{background-image:${u('fr_dg')}}
+#meta .s2-i,#meta .g2-i{background-image:${u('fr_med')}!important}`;
   document.head.appendChild(s)}
 
 const btn=(cls,attr,top,main,dis,extra)=>`<button class="s2-btn ${cls}" ${attr||''}${dis?' disabled':''}>${top?`<small>${top}</small>`:''}<span>${main}</span>${extra||''}</button>`;
@@ -42,12 +43,16 @@ const head=(t,sec)=>`<div class="s2-head"${sec?` data-sec="${sec}"`:''}><b>${t}<
 /* ---- パス（いちばん上。2026-12-12：「広告なしパック」と「キャラ ¥1,100」のかわり） ---- */
 function secPass(){const P=window.PASS;if(!P)return '';
   return ['m','y'].map(k=>{const T=P.T[k],it=META.PAY.find(x=>x.id==='pass_'+k);if(!it)return '';const n=P.left(k);
-    return `<div class="s2-crown${n?' own':''}" data-pay="pass_${k}"><div class="s2-cin"><img src="${PIC(it.ic,'ic_noads')}" alt=""><div class="s2-ct"><b>${T.n}<em>${T.days}日</em></b><small>広告なし・毎日💎${T.day}・買ってすぐ💎${N(T.now)}${n?`<br><u>のこり${n}日（買い足すとのびる）</u>`:''}</small></div>${btn('gold','',n?'のばす':'','¥'+N(T.yen))}</div></div>`}).join('')}
+    return `<div class="s2-crown${n?' own':''}" data-pay="pass_${k}"><div class="s2-cin"><img src="${PIC(it.ic,'ic_noads')}" alt=""><div class="s2-ct"><b>${T.n}<em>${T.days}日</em></b><small>広告なし・毎日💎${T.day}・買ってすぐ💎${N(T.now)}${n?`<br><u>のこり${n}日（買い足すとのびる）</u>`:''}</small></div>${btn('gold','',n?'のばす':'','¥'+Math.round(T.yen).toLocaleString())}</div></div>`}).join('')}
 
 /* ---- キャラクター：主役は道化師の塔で解放（買えない。押すと解放のしかた） ---- */
 function secChars(){const ks=Object.keys(CHARS).filter(k=>k!=='trump');
   return head('キャラクター','ch')+`<div class="s2-chars">${ks.map(k=>{const C=CHARS[k],own=!META.locked(k);
     return `<div class="s2-card s2-chc${own?' own':''}" data-lk="${k}" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'blue','','',own?'解放ずみ':`塔の第${META.unlockAt(k)}階`,own)}</div>`}).join('')}</div><div class="s2-note">主役は「道化師の塔」を5階のぼるごとに1人ずつ使えるようになる</div>`}
+
+/* ---- 2026-12-13 専用召喚：まだいない仲間のピース（タップで「ピース50こで交換」「¥3,600で買う」：CHR.getPop） ---- */
+function pcRow(k){if(!window.CHR||!CHR.lockedOf)return '';const L=CHR.lockedOf(k);if(!L.length)return `<div class="s2-note">${CHARS[k].t}の仲間は全員そろった</div>`;
+  return `<div class="s2-pcs">${L.map(c=>{const n=CHR.pc(c.id);return `<button class="s2-pc${n>=CHR.PCN?' ready':''}" data-pc="${c.id}" style="--vc:${c.col}"><img src="${CHR.portraitSrc(c)}" alt=""><b>${c.n}</b><small>${n}/${CHR.PCN}</small><i><u style="width:${Math.min(100,n/CHR.PCN*100)}%"></u></i></button>`}).join('')}</div><div class="s2-note">仲間のピース：${CHR.PCN}こ か ¥${CHR.YEN.toLocaleString()} で仲間に（タップ）</div>`}
 
 /* ---- ガチャ（4種を全部ならべる） ---- */
 function gBlock(T){const id=T.id,m=HUB.mat(),cr=META.cr(),pi=G.pity(id),ssr=G.ssrN(),vl=G.vidLeft(id);
@@ -55,11 +60,11 @@ function gBlock(T){const id=T.id,m=HUB.mat(),cr=META.cr(),pi=G.pity(id),ssr=G.ss
   let ex='';
   if(id==='eq'){const up=HUB.upSlots(),se=HUB.season(),dd=se.left>=864e5?Math.ceil(se.left/864e5)+'日':Math.max(1,Math.ceil(se.left/3.6e6))+'時間';
     ex=`<div class="s2-up"><span>UP装備<small>入れかえまで ${dd}</small></span>${up.map(s=>`<img src="${IMG('eq_'+s+'_3')}" alt="${EQ.NM[s][3]}">`).join('')}</div>`}
-  if(id==='ch'){const k=G.ck(),C=CHARS[k],n=Object.keys(CHARS).filter(x=>!META.locked(x)).length;
-    ex=`<div class="g2-chsel" style="--c:${C.col}"><button data-c="-1"${n>1?'':' disabled'}>‹</button><img src="${CI.img(k)}" alt=""><b>${C.n}</b><i>${C.t}・${CI.count(k)}/16</i><button data-c="1"${n>1?'':' disabled'}>›</button></div>`}
+  if(id==='ch'){const k=G.ck(),C=CHARS[k],n=G.cks().length;
+    ex=`<div class="g2-chsel" style="--c:${C.col}"><button data-c="-1"${n>1?'':' disabled'}>‹</button><img src="${CI.img(k)}" alt=""><b>${C.n}</b><i>${C.t}・${CI.count(k)}/16${META.locked(k)?'・未解放':''}</i><button data-c="1"${n>1?'':' disabled'}>›</button></div>${pcRow(k)}`}
   const g=id==='eq'?HUB.gp():null;
   return `<div class="s2-g" data-gb="${id}">
-<div class="s2-fr"><div class="s2-win">${G.banner(id)}</div><b class="s2-nm">${T.n}</b></div>
+<div class="s2-fr"><div class="s2-win">${G.banner(id)}</div><b class="s2-nm">${T.n}</b><button class="s2-i" data-i="${id}" aria-label="ガチャの内容">i</button></div>
 <div class="s2-sub">${T.sub}</div>${ex}
 <div class="s2-pity">あと<b>${Math.max(1,(id==='eq'?HUB.GP.sr:G.PITY.sr)-pi.sr)}</b>回で SR以上・あと<b>${Math.max(1,(id==='eq'?HUB.GP.up:G.PITY.ssr)-pi.ssr)}</b>回で ${id==='eq'?'UP装備':'SSR'} 確定</div>
 <div class="s2-bs">${pb(1)}${pb(10)}</div>
@@ -95,8 +100,10 @@ function bind(p){
   p.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=+b.dataset.n,id=b.dataset.g;if(!G.pay(n))return;META.sfx();G.tab=id;G.run(id,n)});
   p.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{META.sfx();G.tab=b.dataset.v;G.video(b.dataset.v)});
   p.querySelectorAll('[data-ssr]').forEach(b=>b.onclick=()=>{const o=G.st();if(o.ssr<1)return;o.ssr--;G.save(o);META.sfx();G.tab=b.dataset.ssr;G.run(b.dataset.ssr,1,{ssr:1})});
+  p.querySelectorAll('[data-i]').forEach(b=>b.onclick=e=>{e.stopPropagation();META.sfx();G.infoPop(b.dataset.i)});
+  p.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{META.sfx();CHR.getPop(b.dataset.pc,()=>META.r_shop())});
   const se=p.querySelector('[data-a=sel]');if(se)se.onclick=()=>{META.sfx();HUB.selPop(p)};
-  p.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{META.sfx();const ks=Object.keys(CHARS).filter(x=>!META.locked(x)),i=ks.indexOf(G.ck());G.chK=ks[(i+ +b.dataset.c+ks.length)%ks.length];META.r_shop()});
+  p.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{META.sfx();const ks=G.cks(),i=ks.indexOf(G.ck());G.chK=ks[(i+ +b.dataset.c+ks.length)%ks.length];META.r_shop()});
   p.querySelectorAll('.g2-ci').forEach(b=>b.onclick=()=>{META.sfx();G.ciPop(G.ck(),+b.dataset.s,+b.dataset.r)});
   const cg=p.querySelector('.s2-crg');if(cg)META.bind(cg,crList());
   const pp=p.querySelector('.s2-pp');if(pp)META.bind(pp,prepList());
@@ -161,6 +168,17 @@ const st=document.createElement('style');st.id='shopCSS';st.textContent=`
 .s2-up span{display:flex;flex-direction:column;line-height:1.15}.s2-up small{font-size:9px;color:#cbb}
 .s2-up img{width:40px;height:40px;object-fit:contain;border-radius:8px;background:radial-gradient(rgba(255,200,80,.35),transparent 70%)}
 .s2-g .sh-sel,.s2-g .g2-cig,.s2-g .g2-chsel{margin:2px 0 0}
+/* 2026-12-13 ガチャの内容「i」（ChatGPT の金のメダル fr_med） */
+#meta .s2-i,#meta .g2-i{position:absolute;right:8.5%;top:10%;z-index:4;width:46px;height:49px;padding:0 0 2px!important;border:0!important;border-radius:0!important;background-color:transparent!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;box-shadow:none!important;display:flex!important;align-items:center;justify-content:center;font:900 23px/1 Georgia,serif!important;font-style:italic!important;color:#fff1c2!important;text-shadow:0 0 4px #c06aff,0 1px 0 #3a1050;filter:drop-shadow(0 2px 4px #000);cursor:pointer}
+#meta .s2-i:active,#meta .g2-i:active{transform:scale(.9)}
+/* 2026-12-13 仲間のピース */
+.s2-pcs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;margin-top:2px}
+#meta .s2-pc{position:relative;display:flex!important;flex-direction:column;align-items:center;padding:4px 2px 5px!important;border-radius:10px!important;border:1px solid color-mix(in srgb,var(--vc) 60%,#000)!important;background:rgba(10,6,18,.8)!important;cursor:pointer}
+.s2-pc img{width:46px;height:46px;object-fit:cover;object-position:50% 8%;border-radius:50%;filter:grayscale(.5) brightness(.75);background:radial-gradient(circle,color-mix(in srgb,var(--vc) 40%,transparent),transparent 70%)}
+.s2-pc b{font-size:13px;color:#fff;line-height:1.2;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.s2-pc small{font-size:13px;font-weight:900;color:#ffe08a;line-height:1.1}
+.s2-pc i{display:block;width:80%;height:5px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,.6);overflow:hidden}.s2-pc i u{display:block;height:100%;background:#ffd04a}
+#meta .s2-pc.ready{border-color:#ffd04a!important;box-shadow:0 0 10px #ffd04a!important}#meta .s2-pc.ready img{filter:none}
 /* パック・素材の買うボタン（ChatGPT の金ボタン） */
 #meta #m-shop .s2 .sh-row .m-buy{display:inline-flex!important;align-items:center;justify-content:center;min-width:100px;height:38px;padding:0 24px!important;border-width:0!important;border-style:solid!important;border-color:transparent!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:#fff!important;font-weight:900;text-shadow:0 1px 2px #000,0 0 5px rgba(0,0,0,.8)}
 #meta #m-shop .s2 .sh-row .m-buy:disabled{color:#b8a8c8!important}

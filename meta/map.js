@@ -8,7 +8,7 @@
 (function(){
 'use strict';
 if(typeof META==='undefined'||!window.HUB||typeof ROSTER==='undefined'||typeof rng!=='function')return;
-const N=n=>Math.round(+n||0).toLocaleString();
+const N=n=>NUM(n);/* 2026-12-13：万・億で（card-dungeon.html の NUM） */
 const IMG=k=>META.img(k);
 const PIC=(...ks)=>{for(const k of ks){const s=IMG(k);if(s)return s}return ''};
 

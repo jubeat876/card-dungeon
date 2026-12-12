@@ -104,9 +104,9 @@ async function run(){
   head('古いセーブ・自動バックアップ');
   seed(Object.assign({},FX,{k52_q:'{"d":"2026-12-11","login":1,'}));/* k52_q をわざとこわす */
   await open();
-  await T('ロード画面（kv10）は読みおわると消える・タイトル絵は縦長の6枚（data/kv/kv01〜06）からランダム',async()=>{const gone=!!(await waitFor(()=>!D().getElementById('boot-ld'),5000));
+  await T('ロード画面（kv10）は読みおわると消える・タイトル絵は縦長の5枚（kv01・02・04・05・06。03はオーナーが外した）からランダム',async()=>{const gone=!!(await waitFor(()=>!D().getElementById('boot-ld'),5000));
     const ks=E('UX.kvs'),k=E('UX.kv'),ok=await Promise.all(ks.map(x=>W.fetch(x,{cache:'no-store'}).then(r=>r.ok).catch(()=>false)));/* テスト用のサーバーは HEAD に答えないので GET */
-    const shape=ks.length===6&&ks.every((x,i)=>x==='data/kv/kv0'+(i+1)+'.webp');const ld=!!(await waitFor(()=>E('UX.kvImg.naturalWidth')>0,5000));
+    const shape=ks.join()==['01','02','04','05','06'].map(n=>'data/kv/kv'+n+'.webp').join();const ld=!!(await waitFor(()=>E('UX.kvImg.naturalWidth')>0,5000));
     return[gone&&shape&&ks.includes(k)&&ok.every(Boolean)&&ld,`ロード画面 ${gone?'消えた':'のこっている'}・タイトル絵 ${ks.length}枚（ファイル ${ok.filter(Boolean).length}/${ks.length}）・今回 ${k}・読みこみ ${ld?'○':'✕'}`]});
   await T('効果音：ぜんぶエラーなく鳴る・ドットの音（矩形波・パルス波・ザラザラのノイズ）を使っていない',()=>{const S=E('SFX'),bad=[];
     const calls=[['click'],['select',[7]],['deselect'],['type'],['step',[0]],['discard'],['count',[2,6]],['hand',[7,4]],['combo',[6]],['hit',[400,4]],['weak'],['enemy',[true]],['block'],['guard'],['buff'],['heal'],
@@ -303,7 +303,7 @@ async function run(){
     const lock=D().querySelector('#m-world .vs-c.lock'),lt=(lock&&lock.textContent||'').trim();const no=!!lock&&C().set('mahjong',lock.dataset.id);
     await reload();const a2=C().cur('mahjong').id==='H6'&&!C().sig('mahjong')&&E('ABIL').mahjong[0]==='祈り牌'&&E('CHARS').mahjong.n==='メイ';
     C().set('mahjong','H17');C().own('H6',false);
-    return[nb&&a1&&/専用召喚で出る/.test(lt)&&!no&&a2,`はじめの姿・主役/仲間の字 ${nb?'なし○':'ある✕'}・押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}`]});
+    return[nb&&a1&&/専用召喚で出る|ピース \d+\/50/.test(lt)&&!no&&a2,/* 2026-12-13 まだいない仲間は「ピース ○/50」 */`はじめの姿・主役/仲間の字 ${nb?'なし○':'ある✕'}・押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}`]});
   await T('ホームの「キャラ変更」：押すと えらぶ画面 → えらぶと閉じて変わる',async()=>{await home();C().own('A15');const b=D().querySelector('#m-home .m-sl[data-k=trump] .vs-hb');if(!b)return[false,'ボタンがない'];b.click();await sleep(300);
     const m=D().querySelector('.m-modal.vs-pop'),n=m?m.querySelectorAll('.vs-c').length:0,nb=!!m&&!m.querySelector('.vs-c[data-id=base]');const x=m&&m.querySelector('.vs-c[data-id=A15]');x&&x.click();await sleep(400);
     const ok=C().cur('trump').id==='A15'&&!D().querySelector('.m-modal.vs-pop')&&E('CHARS').trump.n===C().byId('A15').n;C().set('trump','A2');C().own('A15',false);closeMods();return[n===5&&nb&&ok,`キャラ ${n}人（はじめの姿 ${nb?'なし':'あり'}）・えらんで閉じる ${ok?'○':'✕'}`]});
@@ -429,6 +429,32 @@ async function run(){
     W.OPS.set({gifts:[{id:'g-two',title:'2画面',items:{cr:10}}]});const c0=cr();const x=await open('',true);await sleep(800);
     const blocked=!!D().getElementById('opsTab');x.w.OPS.set({gifts:[{id:'g-two',title:'2画面',items:{cr:10}}]});const a=W.OPS.claim('g-two'),b=x.w.OPS.claim('g-two');x.f.remove();opsOff();
     return[blocked&&a&&!b&&cr()-c0===10,`古い画面 ${blocked?'止まった':'止まらない'}・受け取り +${cr()-c0}`]});
+  /* 2026-12-13 オーナー「ガチャリスト（i）で内訳・確率・何が出るか、画像つきで」「ピース50で1体・¥3,600で買える・出たら その職業はすぐ解禁」 */
+  await T('ガチャの内容（i）：4種とも 出るもの全部に絵があり、確率の合計が100%・字は13px以上',async()=>{await home();await page('shop');const G=W.GACHA,out=[];let ok=true;
+    for(const id of ['eq','pet','bless','ch']){const rs=G.rates(id),sm=rs.reduce((t,x)=>t+x.p,0),im=rs.every(x=>x.imgs.length&&x.imgs.every(Boolean));
+      const b=D().querySelector(`#m-shop [data-gb="${id}"] .s2-i`);b&&b.click();await sleep(150);const m=[...mods()].pop(),n=m?m.querySelectorAll('.gi-it').length:0,ni=m?m.querySelectorAll('.gi-it .gi-pic img').length:0;
+      const fs=m?Math.min(...[...m.querySelectorAll('.gi-nm b,.gi-nm small,.gi-it em,.gi-n')].map(e=>parseFloat(W.getComputedStyle(e).fontSize))):0;closeMods();
+      const o=!!b&&Math.abs(sm-100)<1e-6&&im&&n===rs.length&&ni>=n&&fs>=13;ok=ok&&o;out.push(`${id} ${rs.length}こ・合計${sm.toFixed(3)}%・絵${ni}・字${fs}px ${o?'○':'✕'}`)}
+    return[ok,out.join('　')]});
+  await T('仲間のピース：専用召喚で出る・50こで交換・¥3,600でも買える・仲間が出た職業は塔を待たずに使える',async()=>{await home();const Ch=W.CHR,M=E('META'),G=W.GACHA,tb0=M.twBest;
+    try{M.twBest=()=>0;lsd('k52_vo');lsd('k52_vpc');['mahjong','tarot','colors'].forEach(k=>lsd('k52_ch_'+k));
+      const lk0=M.locked('mahjong'),c=Ch.lockedOf('mahjong')[0];Ch.addPc(c.id,Ch.PCN-1);const r1=Ch.exch(c.id);Ch.addPc(c.id,1);const r2=Ch.exch(c.id);
+      const ex=!!(lk0&&!r1&&r2&&Ch.isOwned(c)&&Ch.pc(c.id)===0&&!M.locked('mahjong'));
+      G.chK='tarot';const pa=()=>Object.values(Ch.pcAll()).reduce((t,v)=>t+v,0),p0=pa(),o=G.pullX('ch',20),ps=o.filter(x=>x.pc),got=ps.reduce((t,x)=>t+x.n,0);
+      const pcOk=ps.length>0&&pa()-p0===got&&ps.every(x=>Ch.byId(x.pc).k==='tarot'&&x.n===G.PCQ[x.r]);
+      const b=Ch.lockedOf('colors')[0];const lk1=M.locked('colors');Ch.buy(b.id);await sleep(150);const m=[...mods()].pop(),yen=m&&/3,600/.test(m.innerText);m&&m.querySelector('.m-buy').click();await sleep(300);
+      const by=!!(lk1&&yen&&Ch.isOwned(b)&&!M.locked('colors'));closeMods();
+      return[ex&&pcOk&&by,`交換 ${ex?'○':'✕'}（${c.n}・麻雀 ${lk0?'未解放':'?'}→${M.locked('mahjong')?'未解放':'使える'}）・20回でピース ${ps.length}回 ${got}こ ${pcOk?'○':'✕'}・¥3,600で${b.n} ${by?'○':'✕'}`]}
+    finally{M.twBest=tb0;lsd('k52_vo');lsd('k52_vpc');G.chK=null;closeMods()}});
+  /* 2026-12-13 札の強化（meta/cardlv.js）：Lv10で止まって限界突破、強化した札は役のチップが増える */
+  await T('札の強化：Lv10で止まり 結晶で限界突破・最大Lv50・強化した札は役のチップが増える・育成に「札の強化」',async()=>{const CL=W.CLV;lsd('k52_clv');lsd('k52_clm');const g0=lsg('k52_gold');
+    try{lss('k52_gold','10000000');CL.addMat('trump',5000);const id='0-9';let n=0;while(CL.up('trump',id))n++;const gate=CL.lv('trump',id)===10&&CL.state('trump',id)==='gate'&&n===9;
+      const noC=!CL.brk('trump',id);CL.addCry(20);const b1=CL.brk('trump',id)&&CL.mat().cr===19;while(CL.up('trump',id)||CL.brk('trump',id));const mx=CL.lv('trump',id)===50&&CL.rec('trump',id).b===4&&CL.mat().cr===20-11;
+      await fightStart('trump');const S=E('S'),c={r:9,s:0};lss('k52_clv','{}');const ch0=E('evaluate')([c]).chips;lss('k52_clv',JSON.stringify({'trump:0-9':{l:20,b:1}}));const ch1=E('evaluate')([c]).chips;await fightEnd();
+      const dmg=ch1-ch0===CL.bonusAt(20,1)&&CL.bonusAt(20,1)===13;
+      await home();E("HUB.gtab='cl'");await page('grow');const ui=D().querySelectorAll('#m-grow .cl-c').length===52&&!!D().querySelector('#m-grow .hb-tabs [data-g=cl].on');E("HUB.gtab='tr'");
+      return[gate&&noC&&b1&&mx&&dmg&&ui,`Lv10で止まる ${gate?'○':'✕'}・結晶なしで突破できない ${noC?'○':'✕'}・突破 ${b1?'○':'✕'}・最大Lv50（結晶11こ）${mx?'○':'✕'}・Lv20突破1回でチップ +${ch1-ch0} ${dmg?'○':'✕'}・画面 ${ui?'○':'✕'}`]}
+    finally{lsd('k52_clv');lsd('k52_clm');if(g0==null)lsd('k52_gold');else lss('k52_gold',g0);closeMods()}});
   await T('テストのあいだ、ゲームのエラーが出ていない',()=>{const e=errs(t0);return[!e.length,e.length?errTxt(e):'エラー 0件']});
 
   /* ---------------------------------------------------------------- 後かたづけ */

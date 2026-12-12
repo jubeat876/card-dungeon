@@ -17,7 +17,7 @@ const B=window.OPSBOOT||{log(){},logRead(){return[]},bakAll(){return[]}};
 const VER=window.GAME_VER||'';
 const J=(k,d)=>{try{const v=JSON.parse(LS.get(k));return v==null?d:v}catch(e){return d}};
 const SV=(k,v)=>LS.set(k,JSON.stringify(v));
-const N=n=>Math.round(+n||0).toLocaleString();
+const N=n=>NUM(n);/* 2026-12-13：万・億で（card-dungeon.html の NUM） */
 const IMG=k=>META.img(k);
 const PIC=(...ks)=>{for(const k of ks){const s=k&&IMG(k);if(s)return s}return ''};
 const snd=(n,...a)=>{try{SFX[n](...a)}catch(e){}};
@@ -246,8 +246,8 @@ const UI={
   head(){return `ディメンション・ラビリンス ver.${VER}（セーブの形 ${window.SAVE_FMT||'?'}）／サーバー JP${LS.srv}／${tFmt(Date.now(),1)}\n端末：${navigator.userAgent}`},
   payPop(){const a=PAY.all().slice().reverse(),tot=a.reduce((s,x)=>s+(+x.yen||0),0);
     META.pop(`<div class="m-t">購入履歴</div><div class="m-note2">お金で買ったもの（いまはテスト購入）。<br>バックアップで元に戻しても消えない</div>
-<div class="m-list hb-scroll ops-pl">${a.map(x=>`<div class="m-row2"><div class="m-qn">${esc(x.n)}<small><br>${tFmt(+x.t||0,1)}・JP${+x.srv||1}${x.test?'・テスト':''}</small></div><b class="m-v">¥${N(x.yen)}</b></div>`).join('')||'<div class="m-note2">まだ購入はありません</div>'}</div>
-<div class="m-note2">合計 <b class="m-v">¥${N(tot)}</b>（${a.length}件）</div>${a.length?'<button class="m-buy s" data-a="cp">コピー</button>':''}`,
+<div class="m-list hb-scroll ops-pl">${a.map(x=>`<div class="m-row2"><div class="m-qn">${esc(x.n)}<small><br>${tFmt(+x.t||0,1)}・JP${+x.srv||1}${x.test?'・テスト':''}</small></div><b class="m-v">¥${Math.round(x.yen).toLocaleString()}</b></div>`).join('')||'<div class="m-note2">まだ購入はありません</div>'}</div>
+<div class="m-note2">合計 <b class="m-v">¥${Math.round(tot).toLocaleString()}</b>（${a.length}件）</div>${a.length?'<button class="m-buy s" data-a="cp">コピー</button>':''}`,
       d=>{const b=d.querySelector('[data-a=cp]');if(b)b.onclick=()=>{META.sfx();this.copy(`${this.head()}\n購入履歴（${a.length}件・合計 ¥${tot}）\n`+a.map(x=>`${tFmt(+x.t||0,1)}　${x.n}　¥${x.yen}　JP${x.srv}${x.test?'　テスト':''}　${x.id||''}`).join('\n'))}})},
   bakInfo(b){const k=b.keys||{},n=v=>{const x=+v;return isFinite(x)?x:0};return `クリスタル ${N(n(k.k52_cr))}・金貨 ${N(n(k.k52_gold))}`},
   bakPop(){const a=B.bakAll().slice().reverse();
