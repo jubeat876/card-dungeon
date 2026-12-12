@@ -1,0 +1,106 @@
+{
+ "home": {
+  "file": "home.aac",
+  "n": 167,
+  "title": "夜のホーム",
+  "lag": 0,
+  "loopStart": 12,
+  "loopEnd": 120
+ },
+ "road_trump": {
+  "file": "road_trump.aac",
+  "n": 152,
+  "title": "トランプ界・深層（探索）",
+  "lag": 0,
+  "loopStart": 7.1642,
+  "loopEnd": 93.1343
+ },
+ "road_mahjong": {
+  "file": "road_mahjong.aac",
+  "n": 153,
+  "title": "麻雀界・深層（探索）",
+  "lag": 0,
+  "loopStart": 7.0588,
+  "loopEnd": 91.7647
+ },
+ "road_tarot": {
+  "file": "road_tarot.aac",
+  "n": 154,
+  "title": "タロット界・深層（探索）",
+  "lag": 0,
+  "loopStart": 7.619,
+  "loopEnd": 99.0476
+ },
+ "road_colors": {
+  "file": "road_colors.aac",
+  "n": 155,
+  "title": "カラーズ界・深層（探索）",
+  "lag": 0,
+  "loopStart": 6.5753,
+  "loopEnd": 98.6301
+ },
+ "road_hana": {
+  "file": "road_hana.aac",
+  "n": 156,
+  "title": "花札界・深層（探索）",
+  "lag": 0,
+  "loopStart": 7.3846,
+  "loopEnd": 96
+ },
+ "boss_trump": {
+  "file": "boss_trump.aac",
+  "n": 139,
+  "title": "黒の女王（トランプ界の強敵）",
+  "lag": 0,
+  "loopStart": 6.4,
+  "loopEnd": 89.6
+ },
+ "boss_mahjong": {
+  "file": "boss_mahjong.aac",
+  "n": 140,
+  "title": "竜王の影（麻雀界の強敵）",
+  "lag": 0,
+  "loopStart": 6.7606,
+  "loopEnd": 87.8873
+ },
+ "boss_tarot": {
+  "file": "boss_tarot.aac",
+  "n": 141,
+  "title": "運命の逆位置（タロット界の強敵）",
+  "lag": 0,
+  "loopStart": 7.1642,
+  "loopEnd": 93.1343
+ },
+ "boss_colors": {
+  "file": "boss_colors.aac",
+  "n": 142,
+  "title": "にじむ黒（カラーズ界の強敵）",
+  "lag": 0,
+  "loopStart": 6.2338,
+  "loopEnd": 87.2727
+ },
+ "boss_hana": {
+  "file": "boss_hana.aac",
+  "n": 143,
+  "title": "鬼火（花札界の強敵）",
+  "lag": 0,
+  "loopStart": 6.9565,
+  "loopEnd": 90.4348
+ },
+ "final": {
+  "file": "final.aac",
+  "n": 137,
+  "title": "ブラック・クラウン（リメイク）",
+  "lag": 0,
+  "loopStart": 6.8571,
+  "loopEnd": 89.1429
+ },
+ "final2": {
+  "file": "final2.aac",
+  "n": 145,
+  "title": "最後のジョーカー（ラスボス・第2形態）",
+  "lag": 0,
+  "loopStart": 5.9259,
+  "loopEnd": 94.8148
+ }
+}

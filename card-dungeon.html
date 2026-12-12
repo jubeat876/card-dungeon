@@ -474,13 +474,31 @@ function bgmStep(g,i,w,sd){const bar=Math.floor(i/16)%16,s=i%16,c=g.ch[bar%g.ch.
     if(s===4||s===12)noise(.12,{bp:1700,vol:.07,when:w,crunch:2})}
   if(bar>=8){for(const[st,n,len]of g.lead[bar-8])if(st===s)tone(nf(n-12+tr),sd*len*.95,{type:'p25',vol:.055,when:w,echo:1})}
   else if(g.pad&&s%8===0)tone(nf(c[0]+tr),sd*7.5,{type:'p25',vol:.03,when:w})}
-const BGM={name:null,timer:null,step:0,next:0,
-  play(n){if(this.name===n&&(this.timer||muted))return;this.stop();this.name=n;this.step=0;if(!muted)this.run()},
-  run(){const a=ac();this.next=a.currentTime+.08;clearInterval(this.timer);this.timer=setInterval(()=>this.tick(),40);this.tick()},
+/* 2026-12-13 オーナー「作った曲は勝手に割り振っといて（あとで変える）」：music/ の曲をゲームの場面に割り振り。
+   data/bgm/bgm.json にある曲はファイル（AAC）で鳴らす。イントロのあとはループ位置でくり返す。ファイルが無い・読めないときは上の合成音。
+   場面 → 曲：home=167 夜のホーム／road_<世界>=152〜156 各界の深層（探索）／boss_<世界>=139〜143 各界の強敵／final=137 ブラック・クラウン（リメイク）／final2=145 最後のジョーカー
+   世界は SYSK（trump・mahjong・tarot・colors・hana）。入れかえは fx/bgm-encode.html の SONGS を変えて作りなおす */
+const BGMF={M:null,p:null,buf:{},VOL:.5,
+  key(n){return(n==='road'||n==='boss')?n+'_'+SYSK:n},
+  async man(){if(this.M)return this.M;if(!this.p)this.p=fetch('data/bgm/bgm.json').then(r=>r.json()).catch(()=>({}));return this.M=await this.p},
+  async get(k){const M=await this.man(),m=M&&M[k];if(!m)return null;
+    if(!this.buf[k])this.buf[k]=fetch('data/bgm/'+m.file).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok,ng)=>ac().decodeAudioData(b,ok,ng))).catch(()=>null);
+    const b=await this.buf[k];return b?{b,m}:null}};
+const BGM={name:null,timer:null,step:0,next:0,src:null,g:null,f:null,t0:0,off:0,tok:0,
+  play(n){if(this.name===n&&(this.timer||this.src||muted))return;this.stop();this.name=n;this.step=0;this.off=0;if(!muted)this.run()},
+  run(){const tok=++this.tok,n=this.name;ac();
+    BGMF.get(BGMF.key(n)).then(f=>{if(tok!==this.tok||this.name!==n||muted||this.timer||this.src)return;if(f)this.file(f);else this.synth()})},
+  synth(){const a=ac();this.next=a.currentTime+.08;clearInterval(this.timer);this.timer=setInterval(()=>this.tick(),40);this.tick()},
+  file(f){const a=ac(),{b,m}=f,s=a.createBufferSource(),g=a.createGain(),lag=(m.lag||0)/b.sampleRate,L0=m.loopStart+lag,L1=Math.min(b.duration,m.loopEnd+lag);
+    s.buffer=b;s.loop=true;s.loopStart=L0;s.loopEnd=L1;s.connect(g);g.connect(a.destination);
+    const t=a.currentTime,o=Math.min(this.off||0,L1-.05);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(BGMF.VOL,t+(o>0?.6:.25));s.start(t,o);
+    this.src=s;this.g=g;this.f={L0,L1};this.t0=t-o},
+  pos(){if(!this.src||!AC)return 0;const{L0,L1}=this.f;let p=AC.currentTime-this.t0;if(p>L1)p=L0+((p-L0)%(L1-L0));return p},
+  kill(fade){if(!this.src)return;const s=this.src,g=this.g,t=AC.currentTime;this.src=this.g=null;try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+fade);s.stop(t+fade+.03)}catch(e){}},
   tick(){const g=SONGS[this.name];if(!g||!AC)return;const sd=60/g.bpm/4;if(this.next<AC.currentTime)this.next=AC.currentTime+.05;
     while(this.next<AC.currentTime+.2){bgmStep(g,this.step,this.next-AC.currentTime,sd);this.next+=sd;this.step++}},
-  stop(){clearInterval(this.timer);this.timer=null;this.name=null},
-  pause(){clearInterval(this.timer);this.timer=null},resume(){if(this.name&&!this.timer)this.run()}};
+  stop(){this.tok++;clearInterval(this.timer);this.timer=null;this.name=null;this.kill(.35)},
+  pause(){this.tok++;clearInterval(this.timer);this.timer=null;if(this.src){this.off=this.pos();this.kill(.15)}},resume(){if(this.name&&!this.timer&&!this.src)this.run()}};
 /* 効果音（2026-12-12 作りなおし）：名前と引数は前のまま。確かめるページ：tests/sfx.html */
 const SFX={
   step(i){thump(i%2?95:110,55,.09,.16);noise(.05,{lp:900,vol:.05})},/* 足音：やわらかい「トッ」 */
@@ -1592,12 +1610,35 @@ function sysCardURL(c){const key=[SYSK,c.r,c.s,c.v||0,c.en||'',c.at||'',c.rv?'rv
   if(SYSK==='mahjong'){[cv,x]=cardBase(W,H,x2=>{x2.fillStyle='#f6efe2';x2.fillRect(0,0,W,H);if(art('sys_mj'))x2.drawImage(art('sys_mj'),0,0,W,H)});
     const cx=64,cy=92;
     if(c.s===0){txt(MJN[c.r-1],cx,cy-30,46,'#1a2440');txt('萬',cx,cy+30,46,'#c81e28')}
-    else if(c.s===1){const P={1:[[0,0]],2:[[0,-1],[0,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1.3],[1,-1.3],[-1,0],[1,0],[-1,1.3],[1,1.3]],
-        7:[[-1,-1.6],[0,-1.2],[1,-.8],[-1,.4],[1,.4],[-1,1.5],[1,1.5]],8:[[-1,-1.6],[1,-1.6],[-1,-.55],[1,-.55],[-1,.55],[1,.55],[-1,1.6],[1,1.6]],9:[[-1,-1.3],[0,-1.3],[1,-1.3],[-1,0],[0,0],[1,0],[-1,1.3],[0,1.3],[1,1.3]]}[c.r];
-      const R=c.r===1?34:c.r<=4?19:c.r<=6?15:12,sp=c.r<=4?30:c.r<=6?32:c.r===9?34:28,sy=c.r===2?34:sp;
-      P.forEach(([px,py],i)=>{const X=cx+px*sp,Y=cy+py*sy,col=(c.r===1||i%3===0)?'#c81e28':i%3===1?'#1f4fa8':'#1d7a3a';x.fillStyle=col;x.beginPath();x.arc(X,Y,R,0,7);x.fill();x.fillStyle='#f6efe2';x.beginPath();x.arc(X,Y,R*.62,0,7);x.fill();x.fillStyle=col;x.beginPath();x.arc(X,Y,R*.34,0,7);x.fill()})}
-    else if(c.s===2){if(c.r===1){x.fillStyle='#1d7a3a';rrect(x,cx-10,cy-58,20,116,8);x.fill();x.fillStyle='#c81e28';x.beginPath();x.arc(cx,cy-40,13,0,7);x.fill();txt('索',cx,cy+18,30,'#f6efe2')}
-      else{const n=c.r,cols=n<=3?n:n<=6?3:3,rows=Math.ceil(n/cols);for(let i=0;i<n;i++){const col=i%cols,row=i/cols|0,X=cx+(col-(cols-1)/2)*30,Y=cy+(row-(rows-1)/2)*(rows>2?46:60);x.fillStyle=(n===9&&col===1)||(n===5&&i===2)||(n===7&&i===0)?'#c81e28':'#1d7a3a';rrect(x,X-7,Y-20,14,40,6);x.fill();x.fillStyle='rgba(255,255,255,.4)';x.fillRect(X-2,Y-16,3,32);x.fillStyle='#0d4a22';x.fillRect(X-7,Y-2,14,3)}}}
+    /* 筒子・索子は本物の麻雀牌と同じ並び・色（2026-12-13 オーナー「筒子・索子を公式の並びに。七索が七索に見えない」）
+       色：R=赤 B=青 G=緑。座標は牌の中心からのます目（1ます=30px） */
+    else if(c.s===1){const B='#1f4fa8',G='#1d7a3a',R='#c81e28';
+      const P={1:[[0,0,R]],2:[[0,-1.15,G],[0,1.15,B]],3:[[-1,-1.3,B],[0,0,R],[1,1.3,G]],4:[[-1,-1.05,B],[1,-1.05,G],[-1,1.05,G],[1,1.05,B]],
+        5:[[-1.05,-1.3,B],[1.05,-1.3,G],[0,0,R],[-1.05,1.3,G],[1.05,1.3,B]],
+        6:[[-.78,-1.75,G],[.78,-1.75,G],[-.78,.05,R],[.78,.05,R],[-.78,1.45,R],[.78,1.45,R]],
+        7:[[-1,-1.95,G],[0,-1.6,G],[1,-1.25,G],[-.78,.2,R],[.78,.2,R],[-.78,1.55,R],[.78,1.55,R]],
+        8:[[-.78,-1.8,B],[.78,-1.8,B],[-.78,-.6,B],[.78,-.6,B],[-.78,.6,B],[.78,.6,B],[-.78,1.8,B],[.78,1.8,B]],
+        9:[[-1,-1.4,B],[0,-1.4,B],[1,-1.4,B],[-1,0,R],[0,0,R],[1,0,R],[-1,1.4,G],[0,1.4,G],[1,1.4,G]]}[c.r];
+      const RR=[0,40,22,18,17,16,14,13,13,13][c.r];
+      P.forEach(([px,py,col])=>{const X=cx+px*30,Y=cy+py*30;x.fillStyle=col;x.beginPath();x.arc(X,Y,RR,0,7);x.fill();x.fillStyle='#f6efe2';x.beginPath();x.arc(X,Y,RR*.66,0,7);x.fill();x.fillStyle=col;x.beginPath();x.arc(X,Y,RR*.42,0,7);x.fill();
+        if(c.r===1){/* 一筒は大きな飾りの丸 */x.strokeStyle='#1d7a3a';x.lineWidth=3;x.beginPath();x.arc(X,Y,RR*.85,0,7);x.stroke();x.fillStyle='#f6efe2';for(let k=0;k<8;k++){const a=k*Math.PI/4;x.beginPath();x.arc(X+Math.cos(a)*RR*.54,Y+Math.sin(a)*RR*.54,3,0,7);x.fill()}x.fillStyle=B;x.beginPath();x.arc(X,Y,RR*.18,0,7);x.fill()}})}
+    else if(c.s===2){const B='#1f5f8a',G='#1d7a3a',R='#c81e28';
+      /* 竹（1本）：まん中に節、両はしに小さな節。ang でかたむける（八索の M と W） */
+      const stick=(X,Y,L,col,ang)=>{x.save();x.translate(X,Y);if(ang)x.rotate(ang);x.fillStyle=col;rrect(x,-6.5,-L/2,13,L,6);x.fill();x.fillStyle='rgba(255,255,255,.38)';x.fillRect(-2.5,-L/2+4,3,L-8);
+        x.fillStyle='rgba(0,0,0,.42)';x.fillRect(-6.5,-1.5,13,3);x.fillRect(-6.5,-L/2+3,13,2);x.fillRect(-6.5,L/2-5,13,2);x.restore()};
+      if(c.r===1){/* 一索は鳥（くじゃく）：広げた尾羽・からだ・赤いとさか */
+        for(let k=-2;k<=2;k++){const a=-Math.PI/2+k*.34;x.save();x.translate(cx,cy+30);x.rotate(a+Math.PI/2);x.fillStyle=G;x.beginPath();x.ellipse(0,-44,9,30,0,0,7);x.fill();x.fillStyle=B;x.beginPath();x.arc(0,-62,6,0,7);x.fill();x.fillStyle=R;x.beginPath();x.arc(0,-62,2.6,0,7);x.fill();x.restore()}
+        x.fillStyle=G;x.beginPath();x.ellipse(cx,cy+34,17,24,0,0,7);x.fill();x.fillStyle=B;x.beginPath();x.ellipse(cx+2,cy+40,9,14,0,0,7);x.fill();
+        x.fillStyle=G;x.beginPath();x.arc(cx+4,cy+6,10,0,7);x.fill();x.fillStyle=R;x.beginPath();x.moveTo(cx+2,cy-4);x.lineTo(cx+8,cy-16);x.lineTo(cx+11,cy-3);x.fill();
+        x.fillStyle='#f6efe2';x.beginPath();x.arc(cx+7,cy+4,3,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(cx+8,cy+4,1.6,0,7);x.fill();x.fillStyle='#e0a020';x.beginPath();x.moveTo(cx+13,cy+6);x.lineTo(cx+21,cy+9);x.lineTo(cx+13,cy+11);x.fill()}
+      else{const L={2:50,3:44,4:46,5:42,6:44,7:36,8:44,9:36}[c.r];
+        const P={2:[[0,-1,B],[0,1,G]],3:[[0,-1,B],[-.75,1,G],[.75,1,G]],4:[[-.75,-1,B],[.75,-1,G],[-.75,1,G],[.75,1,B]],
+          5:[[-1.05,-1,G],[1.05,-1,B],[0,0,R],[-1.05,1,B],[1.05,1,G]],6:[[-1,-1,G],[0,-1,G],[1,-1,G],[-1,1,B],[0,1,B],[1,1,B]],
+          7:[[0,-1.55,R],[-1,0,G],[0,0,G],[1,0,G],[-1,1.55,B],[0,1.55,B],[1,1.55,B]],
+          8:[[-1.45,-1,G,.3],[-.5,-1,G,-.3],[.5,-1,G,.3],[1.45,-1,G,-.3],[-1.45,1,B,-.3],[-.5,1,B,.3],[.5,1,B,-.3],[1.45,1,B,.3]],
+          9:[[-1,-1.55,G],[0,-1.55,R],[1,-1.55,G],[-1,0,G],[0,0,R],[1,0,G],[-1,1.55,G],[0,1.55,R],[1,1.55,G]]}[c.r];
+        const ux=c.r===8?20:c.r===5?26:28,uy=c.r===2?30:c.r===7||c.r===9?30:32;
+        P.forEach(([px,py,col,ang])=>stick(cx+px*ux,cy+py*uy,L,col,ang||0))}}
     else{const h=HONOR[c.r-1];if(h==='白'){x.lineWidth=7;x.strokeStyle='#1f4fa8';rrect(x,cx-34,cy-48,68,96,8);x.stroke()}else txt(h,cx,cy,80,h==='發'?'#1d7a3a':h==='中'?'#c81e28':'#1a2440')}}
   else if(SYSK==='tarot'){[cv,x]=cardBase(W,H,x2=>{x2.fillStyle='#0d1030';x2.fillRect(0,0,W,H);if(art('sys_tf'))x2.drawImage(art('sys_tf'),0,0,W,H)});
     if(c.s===4){x.save();rrect(x,12,34,W-24,H-68,8);x.clip();if(c.rv){/* 逆位置：絵だけさかさまにする（文字は読めるように上向きのまま） */x.translate(W/2,34+(H-68)/2);x.rotate(Math.PI);x.translate(-W/2,-(34+(H-68)/2))}pic('tar_'+c.r,-8,34,W+16,W+16);x.restore();x.lineWidth=2;x.strokeStyle=c.rv?'#ff6a8a':'#e8c060';rrect(x,12,34,W-24,H-68,8);x.stroke();
@@ -1688,7 +1729,7 @@ const PROLOGUE=()=>{const C=CHARS[SYSK];return `ある日、五つの次元で�
 function newRun(){BGM.stop();
   S={eq:{},floor:0,battle:0,gold:0,maxhp:45,hp:45,relics:[],sins:[],cards:[],combo:0,st:emptySt(),used:new Set(),block:0,hand:[],sel:[],deck:[],discard:[]};META.applyBoosts();
   bgTheme=THEMES[0];bgKey='bg_walk';startBg();clearCenter();
-  const pre=META.pickK;META.pickK=null;(pre?Promise.resolve(setChar(pre)):chooseChar()).then(()=>{S.cards=SYS().deck().map(c=>({...c,en:null,at:null,uid:Math.random()}));EQ.apply();render&&S.enemy&&render();return story('プロローグ',PROLOGUE(),['降りる'],{img:CHARS[SYSK].img})}).then(chooseLevel).then(()=>{if(dl(7)){S.maxhp-=5;S.hp=S.maxhp}nextBattle()});
+  const pre=META.pickK;META.pickK=null;(pre?Promise.resolve(setChar(pre)):chooseChar()).then(()=>{S.cards=SYS().deck().map(c=>({...c,en:null,at:null,uid:Math.random()}));EQ.apply();render&&S.enemy&&render()/* 2026-12-13 オーナー「プロローグいらない」：はじめの物語（PROLOGUE）は出さない */}).then(chooseLevel).then(()=>{if(dl(7)){S.maxhp-=5;S.hp=S.maxhp}nextBattle()});
 }
 function pickEnemy(f,guard){const tv=Math.min(9,Math.floor(f*9/14)+(guard?1:0));let cand=ROSTER.filter(e=>Math.abs(e.v-tv)<=1&&!S.used.has(e.id));if(!cand.length)cand=ROSTER.filter(e=>Math.abs(e.v-tv)<=1);
   const e=cand[Math.random()*cand.length|0];S.used.add(e.id);return e}
@@ -1736,7 +1777,8 @@ function startBattle(e){const list=Array.isArray(e)?e:[e];e=list[0];setupFoes(li
   S.deck=shuffle(S.cards.slice());S.discard=[];if(SYSK==='tarot'&&sig){const i=S.deck.findIndex(c=>c.s===4);if(i>=0)S.deck.push(...S.deck.splice(i,1))}S.dora=null;if(SYSK==='mahjong'&&sig){const d=SYS().deck();S.dora=d[Math.random()*d.length|0]}S.lastC=null;S.hand=[];S.sel=[];S.st=emptySt();
   S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.keep=0;S.ovf=0;S.jk=SYSK==='trump'?((S.eq&&S.eq.jk)||0)+(has('rjoker')?1:0):0;/* ジョーカーはトランプだけ（ほかの札だと点数が計算できずNaNになっていた） */S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;CHR.on('start');
   list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450);window.GFX&&GFX.prewarm()}
-function handSize(){return 8+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
+/* 麻雀だけ手牌12枚（2026-12-13 オーナー「8枚は少ない、九蓮宝燈とかもあるし12枚で。横1列に」） */
+function handSize(){return (SYSK==='mahjong'?12:8)+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
 function maxPlay(){return sin('sloth')?3:5}
 function draw(n){let k=0;while(S.hand.length<n){if(!S.deck.length){if(!S.discard.length)break;S.deck=shuffle(S.discard);S.discard=[]}let c=S.deck.pop();if(S.jk>0&&Math.random()<JOKER_P*(dl(9)?.5:1)*(has('rjoker')?4:1)){S.deck.push(c);S.jk--;c={joker:true,r:15,s:4,uid:Math.random()};S.newJoker=1}if(SYSK==='tarot'&&c.s===4&&!c.joker)c.rv=Math.random()<REV_P*CHR.revP()?1:0;/* 大アルカナは引くたびに向きが決まる（ステラ S29 は逆位置で来ない：meta/roster.js） */c._ts=performance.now()+k++*150;S.hand.push(c)}}
 async function turnStart(){const p=S.st;S.turnNo=(S.turnNo||0)+1;const kb=has('dshield')?Math.min(50,(S.keep||0)+(S.block||0)):0;S.keep=0;S.block=(has('iron')?5:0)+(sin('sloth')?10:0)+kb;if(kb>0)setTimeout(()=>floatAt($('block'),'ダイヤの盾 防御+'+kb,'#8cf',2,-30),400);{const q=S.eq||{};S.block+=(q.def||0)+(q.pdef||0);if(q.pheal&&S.hp<S.maxhp)heal(q.pheal)}
@@ -1804,7 +1846,7 @@ function markTarget(){(S.foes||[]).forEach(f=>f.dom&&f.dom.classList.toggle('tar
 async function reap(){for(const f of living()){if(f.curhp>0)continue;focusFoe(f);S.enemy=f;
     if(living().length>1){await deathAnim(f);f._dead=true;f.dom.classList.add('dead');resetAct();say(`${f.name} をたおした！`,'#fd8');await wait(400)}else return true}
   const lv=living();if(!lv.length)return true;if(!lv.includes(S.enemy)||S.enemy._dead)S.enemy=lv[0];markTarget();focusFoe(S.enemy);render();return false}
-function render(){const e=S.enemy;if(!e)return;
+function render(){const e=S.enemy;if(!e)return;document.body.classList.toggle('sysmj',SYSK==='mahjong');/* 麻雀は手牌12枚を横1列に（#portraitCSS の body.sysmj） */
   {const cur=S.enemy;for(const f of(S.foes||[cur])){if(f===cur||f._dead||!f.dom)continue;focusFoe(f);renderFoe(f)}if(cur.dom)focusFoe(cur);renderFoe(cur)}
   renderRest()}
 function renderFoe(e){
@@ -2915,6 +2957,15 @@ g.style.minHeight='0';new ResizeObserver(fit).observe(g);addEventListener('resiz
 #help{display:none!important}
 .bubble.pt{transform:none;max-width:62%}
 .bubble.pt:after{left:-11px;bottom:auto;top:16px;border-top-color:transparent;border-right-color:inherit}
+/* 麻雀（2026-12-13 オーナー「手牌12枚を横1列に」「敵も主役もちょっと小さく」「主役の足は牌で隠れていい」）
+   手牌は全幅の1列（主役の足の上に重なる）。主役は左の列のまま小さめ */
+body.sysmj #stage{height:236px!important}
+body.sysmj #stage:not(.multi) .f-spr{width:186px!important;height:186px!important}
+body.sysmj #stage.multi .f-spr{width:128px!important;height:128px!important}
+body.sysmj #hero{min-height:200px}
+body.sysmj #hero img{height:min(100%,270px)!important;left:0}
+body.sysmj #hand{grid-column:1/-1;flex-wrap:nowrap!important;justify-content:center;gap:2px!important;padding-top:6px!important}
+body.sysmj #hand .card{width:32px!important;height:45px!important}
 }
 /* 画面の切りかえ：暗くしてから変える（stageFade）・題を流す（banner） */
 #stFade{position:absolute;inset:0;z-index:40;background:#05030a;opacity:0;pointer-events:none}
