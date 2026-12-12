@@ -1,19 +1,22 @@
 /* =====================================================================
    キャラの選択と仲間の能力（2026-12-12）  window.CHR
    ・テーマ（トランプ・麻雀・タロット・カラーズ・花札）ごとに、えらべるキャラがいる：
-       はじめの姿（前からいたキャラ）／主役（A2 エース・H22 ハク・S29 ステラ・C4 クロマ・T1 ツキ）／ガチャの仲間
+       はじめの姿（前からいたキャラ）／主役（A2 エース・H17 ゴウ・S4 フール・C8 ドリップ・T5 ミナモ）／ガチャの仲間
+       （2026-12-12 オーナーが主役を決めなおした。前の主役 H22・S29・C4・T1 はガチャの仲間になった）
    ・持っている仲間：k52_vo（ID の配列）。テーマごとにえらんだキャラ：k52_v_<テーマ>（'base' か ID）
      はじめの姿と主役はいつでも使える。最初にえらばれているのは主役
+     （えらんでいた仲間がいなくなったときも主役にもどる）
    ・ゲームのしくみはテーマのまま（セーブ・装備・レベル・k52_fk はテーマごと）。
      変わるのは 名前・絵・紹介・セリフ・必殺カットイン・攻撃とタップの演出・能力
    ・絵（ChatGPT 製・data/chars-*.js が window.__AIBG に入れる）：
        mo_<ID>_idle / _cast / _slash / _hurt（ポーズ）・mo_<ID>_l0..l7（待機アニメ）。T23 の変身後は T23X
        ないときは 自分のポーズ → 自分の idle → テーマの絵（mo_<テーマ>_<ポーズ>）→ CHARS のもとの絵。
        待機アニメがなければ止め絵（ほかのキャラのアニメは使わない）。絵がまったくない仲間は、テーマの絵で代わりに出る
-   ・固有能力（ロイヤル・オーダー／ドラ／星詠み／つなぎ／月齢）は はじめの姿と主役だけ（CHR.sig）。
-     ガチャの仲間はかわりに自分の能力（h）。ゲーム本体から CHR.on('<とき>', …) で呼ぶ：
+   ・固有能力（ロイヤル・オーダー／ドラ／星詠み／つなぎ／月齢）は はじめの姿だけ（CHR.sig）。
+     主役とガチャの仲間はかわりに自分の能力（h）。ゲーム本体から CHR.on('<とき>', …) で呼ぶ：
        start（戦闘のはじめ）・turnA（ターンのはじめ・待つ）・turn（引いたあと）・card（札1枚の効果）・score（役ぜんたい）
        dmg（最後のダメージ）・after（攻撃のあと・待つ）・koiA（こいこいのあと・待つ）・hurt（敵の攻撃を受けた）・end（戦闘のおわり）
+       revP（大アルカナが逆位置で来る確率に掛ける数。ステラ S29 は 0）
      card・score・dmg は予想ダメージの計算でも呼ばれるので、ここでは S を変えない
    ・能力の数字の一覧：docs/キャラの能力.md
    ===================================================================== */
@@ -34,9 +37,16 @@ const inBattle=()=>{try{return !!(S&&S.enemy&&S.hand)}catch(e){return false}};
 /* ---------------- はじめの姿（もとのデータをとっておく） ---------------- */
 const BASE={};
 const BPR={trump:['「五つの運命を、この一太刀に！」','王国いちの剣士になる夢を胸に、札の迷宮の最深部をめざす。'],mahjong:['「その牌、もらったよ」',''],tarot:['「星が、そう告げているわ」',''],colors:['「色も数字も、ノリでつなげ！」',''],hana:['「月が満ちれば、わたしの番」','']};
-const MAIN={trump:'A2',mahjong:'H22',tarot:'S29',colors:'C4',hana:'T1'};
+const MAIN={trump:'A2',mahjong:'H17',tarot:'S4',colors:'C8',hana:'T5'};
 
 /* ---------------- 能力の小道具 ---------------- */
+const suitN=(sc,s)=>(sc||[]).filter(c=>c.s===s&&!c.joker).length;/* トランプ：♠0・♥1・♦2・♣3 */
+const selSc=()=>{try{const ev=S.sel.length?evaluate(S.sel):null;return ev?ev.scoring:[]}catch(e){return []}};/* 能力の行：いまえらんでいる役の札 */
+const leafOf=sc=>(sc||[]).reduce((t,c)=>t+(c.s===3&&!c.joker?(c.r>=11&&c.r<=13?2:1):0),0);/* ロゼ：♣1枚で葉+1・♣の絵札は+2 */
+const r1=v=>Math.round(v*10)/10;
+const CHAIN=['c2','c3','c4','c5'];/* クロマ：チェイン系の役 */
+const tMon=()=>{try{if(!S.tmon0)return 0;return((S.tmon0-1)+Math.max(0,(S.turnNo||0)-(S.tmonB||0)-1))%12+1}catch(e){return 0}};/* ツキ：今月（ターンごとに1月ずつ進む） */
+const monName=m=>{try{return m+'月（'+HANA[m].m+'）'}catch(e){return m+'月'}};
 const SHOT=['high','pair','two'];/* ノワールの2発目が出る役 */
 const DRIP=[['efreeze',2,'凍結'],['eburn',4,'燃焼'],['eshock',2,'麻痺'],['epoison',4,'毒']];/* ドリップ：青・赤・黄・緑 */
 const NIJI=[1,1,1.5,2,3];/* ニジ：色の数 → 倍率 */
@@ -52,23 +62,32 @@ const pick=a=>a.length?a[Math.random()*a.length|0]:null;
 const mini=c=>{try{return SYS().label(c).split('\n')[0].split('：')[0]}catch(e){return ''}};
 
 /* ---------------- キャラ ----------------
-   kind: main（主役：固有能力あり）／gacha（仲間：自分の能力 h）
+   kind: main（主役：はじめから使える）／gacha（仲間：専用召喚で出る）。どちらも自分の能力 h を持つ
    ab: n 名前・d 説明・s ひとこと　sp: 必殺カットイン　th: 攻撃エフェクトの色　fx: 弱い役（Lv3まで）の攻撃エフェクト
-   tap: ホームなどのタップ演出（g 文字・c 色）　lines: セリフ（花札は koi も） */
+   tap: ホームなどのタップ演出（g 文字・c 色）　lines: セリフ（花札は koi も）
+   トランプの4人は、スートを1つずつ受けもつ：エース♠・ロゼ♣・ギア♥・ドラグ♦（ノワールはスートなし） */
 const R={
  trump:[
-  {id:'A2',kind:'main',n:'エース',col:'#ff5060',who:'スート王国の札剣士。赤い髪とレイピア、52枚のトランプで決闘する。負けずぎらいで、強い相手ほど笑ってしまう。',
+  {id:'A2',kind:'main',n:'エース',col:'#ff5060',who:'スート王国の札剣士。赤い髪と♠のレイピア、52枚のトランプで決闘する。負けずぎらいで、強い相手ほど笑ってしまう。',
    pr:['「切り札は、最後までとっておくものさ」','王国いちの決闘者になるため、札の迷宮の最深部をめざす。'],
-   lines:{in:['決闘の時間だ。札を引け！','スート王国の札剣士、エース。いざ、勝負！','いい手札だ…今日は勝てる気がする！'],atk:['突け、レイピア！','この役で決める！','ショウダウンだ！'],hit:['っ…悪くない一撃だ','まだだ、手札は残ってる！','くっ…ブラフじゃなかったか'],die:['ここで…フォールドか…','次の勝負は…負けない…','王国のみんな…すまない…']},
-   sp:{title:'レイピア・ショウダウン',sub:'― 切り札は、この一突きに ―',style:'band_diag',theme:'fire'},fx:'thrust'},
-  {id:'A15',kind:'gacha',n:'ロゼ',col:'#ff4f7a',who:'スート王国の「ハートの女王」。銀の髪に赤と黒のドレス。絵札たちを従え、気品ある采配で戦う。',
-   pr:['「ひざまずきなさい。絵札の前に」','退屈な宮殿をぬけ出し、自分の目で迷宮の王を見にきた。'],
-   ab:{n:'女王の采配',d:'J・Q・Kを役に使うと、1枚ごとに倍率+1.5。Qは1枚ごとに体力も3回復',s:'絵札1枚ごとに倍率+1.5'},
-   lines:{in:['ハートの女王、ロゼよ。頭が高いわ','さあ、わたくしを楽しませなさい','絵札たち、整列なさい'],atk:['女王の采配よ！','首をはねておしまい！','ひれ伏しなさい！'],hit:['無礼者…！','ドレスに傷をつけたわね…','ふん、少しは骨があるのね'],die:['わたくしが…負ける…？','王冠が…重いわ…','覚えて…いなさい…']},
+   ab:{n:'スペードの突き',d:'♠を役に使うと、1枚ごとに倍率+1。♠を3枚以上使うと、敵の防御を破壊する',s:'♠1枚ごとに倍率+1'},
+   lines:{in:['決闘の時間だ。札を引け！','スート王国の札剣士、エース。いざ、勝負！','いい手札だ…今日は勝てる気がする！'],atk:['突け、レイピア！','♠の切っ先、受けてみろ！','ショウダウンだ！'],hit:['っ…悪くない一撃だ','まだだ、手札は残ってる！','くっ…ブラフじゃなかったか'],die:['ここで…フォールドか…','次の勝負は…負けない…','王国のみんな…すまない…']},
+   sp:{title:'レイピア・ショウダウン',sub:'― 切り札は、この一突きに ―',style:'band_diag',theme:'fire'},fx:'thrust',
+   tap:{g:['♠','✦','✕'],c:['#ff5060','#ffffff','#ffd6d6']},
+   h:{score(o){const n=suitN(o.scoring,0);o.mult+=n;if(n>=3)o.post.breakShield=1},
+      dmg(ev,o){const n=suitN(ev.scoring,0);if(n>=3)o.notes.push('スペードの突き 防御破壊')},
+      row(ab){const n=suitN(selSc(),0);ab.appendChild(pill(n?`♠${n}枚 倍率+${n}`:'♠1枚ごとに倍率+1',n>0,'#ffb0b8'));ab.appendChild(pill('♠3枚以上で防御破壊',n>=3,'#ffb0b8'))}}},
+  {id:'A15',kind:'gacha',n:'ロゼ',col:'#ff4f7a',who:'スート王国の「クラブの女王」。銀の髪に赤と黒のドレス。四つ葉の庭を育て、絵札たちを従えて気品ある采配で戦う。',
+   pr:['「ひざまずきなさい。わたくしの庭の前に」','退屈な宮殿をぬけ出し、自分の目で迷宮の王を見にきた。'],
+   ab:{n:'四つ葉の庭',d:'♣を役に使うと、1枚ごとに「葉」+1（♣のJ・Q・Kは+2）。葉はその戦闘のあいだのこり（最大10）、葉1枚ごとに倍率+0.4',s:'♣で葉をそだてて倍率アップ'},
+   lines:{in:['クラブの女王、ロゼよ。頭が高いわ','さあ、わたくしを楽しませなさい','わたくしの庭、荒らさないでちょうだい'],atk:['女王の采配よ！','四つ葉よ、しげりなさい！','ひれ伏しなさい！'],hit:['無礼者…！','ドレスに傷をつけたわね…','ふん、少しは骨があるのね'],die:['わたくしが…負ける…？','庭が…枯れていく…','覚えて…いなさい…']},
    sp:{title:'クイーンズ・ワルツ',sub:'― 女王の舞に、ひれ伏しなさい ―',style:'ring_spin',theme:'blood'},th:'blood',
-   tap:{g:['♛','♥','✿'],c:['#ffd6e0','#ff4f7a','#f0f0ff']},
-   h:{card(c,f){if(c.joker)return;if(c.r>=11&&c.r<=13)f.madd+=1.5;if(c.r===12)f.heal+=3},
-      row(ab){const n=S.hand.filter(c=>c.r>=11&&c.r<=13).length;ab.appendChild(pill('J・Q・K 倍率+1.5',false,'#ffd6e0'));ab.appendChild(pill('Q 体力+3',false,'#ffd6e0'));if(n)ab.appendChild(pxText('手札の絵札 '+n+'枚',{size:12,scale:2,color:'#ffb0c8'}))}}},
+   tap:{g:['♛','♣','✿'],c:['#ffd6e0','#9cf0b0','#f0f0ff']},
+   h:{start(){S.leaf=0},end(){S.leaf=0},
+      score(o){if(S.leaf>0)o.mult+=r1(S.leaf*.4)},
+      dmg(ev,o){if(S.leaf>0)o.notes.push('四つ葉 倍率+'+r1(S.leaf*.4))},
+      after(ev){const g=leafOf(ev&&ev.scoring),o=S.leaf||0;if(!g||o>=10)return;S.leaf=Math.min(10,o+g);note(`四つ葉 +${S.leaf-o}${S.leaf>=10?' 満開！':''}`,'#9cf0b0',null,-70)},
+      row(ab){const v=S.leaf||0,g=leafOf(selSc());ab.appendChild(pill(`葉 ${v}/10 倍率+${r1(v*.4)}`,v>0,'#9cf0b0'));ab.appendChild(pill(g?`この役で 葉+${Math.min(g,10-v)}`:'♣で葉+1・♣の絵札+2',g>0,'#ffd6e0'))}}},
   {id:'A21',kind:'gacha',n:'ノワール',col:'#a8b4e8',who:'王国の裏通りに住む黒猫の銃士。二丁の短銃と、気まぐれなしっぽ。夜の路地では負け知らず。',
    pr:['「にゃ。二発目は、おまけだよ」','路地に落ちていた不思議な札を追って、迷宮にしのびこんだ。'],
    ab:{n:'二丁拳銃',d:'ハイカード・ペア・ツーペアで攻撃すると、すぐにもう1発撃つ（そのダメージの70%）',s:'弱い役で2発目（70%）'},
@@ -80,36 +99,32 @@ const R={
         const d=Math.max(1,Math.round(dmg*.7));let real=d;if(e.shield){const ab=Math.min(e.shield,real);e.shield-=ab;real-=ab}e.curhp-=real;
         const sp=$('enemySprite');floatNum(sp,d+'!',WHITE,3);gplay('gunshot',sp,'dark');snd('hit',d,1);shake(6);say(`二丁拳銃！ もう1発 ${d} ダメージ`,'#c8d0ff');render();await wait(300)},
       row(ab){const ev=S.sel.length?evaluate(S.sel):null,on=!!(ev&&SHOT.includes(ev.key));ab.appendChild(pill(on?'2発目が出る！':'2発目：ハイカード・ペア・ツーペア',on,'#c8d0ff'))}}},
-  {id:'A22',kind:'gacha',n:'ギア',col:'#e0a848',who:'王国の時計塔で生まれた、からくりの騎士。歯車の盾で受けとめた力をカチリとためて、打ち返す。',
+  {id:'A22',kind:'gacha',n:'ギア',col:'#e0a848',who:'王国の時計塔で生まれた、からくりの騎士。胸のハートのコアが歯車を回し、受けとめた力をカチリとためて打ち返す。',
    pr:['「カチリ。受けた分は、お返しする」','時計塔の止まった針を動かす部品を探して、迷宮へ。'],
-   ab:{n:'歯車の盾',d:'防御で受けとめたダメージを歯車にためて（60まで）、次の攻撃のチップに足す。♦の防御は1.5倍',s:'受けとめた分をチップに'},
+   ab:{n:'ハートの歯車',d:'防御で受けとめたダメージと、♥を役に使った1枚ごとに+10を、歯車にためる（最大60）。歯車は次の攻撃のチップに足して0にもどる',s:'受けた力と♥をチップに'},
    lines:{in:['起動完了。戦闘を開始する','歯車、正常。いつでもいける','カチリ…カチリ…'],atk:['蓄積、解放！','歯車よ、回れ！','計算どおりだ'],hit:['損傷軽微。問題ない','衝撃を…記録した','ギギッ…'],die:['歯車が…止まる…','ゼンマイ…切れ…','再起動…できない…']},
    sp:{title:'クロックワーク・カウンター',sub:'― 受けた痛みは、歯車がおぼえている ―',style:'ring_spin',theme:'earth'},th:'earth',fx:'impact',
-   tap:{g:['⚙','✶','◆'],c:['#ffd27a','#c89040','#fff0c0']},
+   tap:{g:['⚙','✶','♥'],c:['#ffd27a','#c89040','#ff6a8a']},
    h:{start(){S.gear=0},end(){S.gear=0},
-      card(c,f){if(c.s===2&&!c.joker&&f.block)f.block=Math.round(f.block*1.5)},
+      gadd(v,el){const o=S.gear||0,n=Math.min(60,o+v);if(n>o)note('歯車 +'+(n-o),'#ffd27a',el||$('block'),-30);S.gear=n},
       score(o){if(S.gear>0)o.chips+=S.gear},
       dmg(ev,o){if(S.gear>0)o.notes.push('歯車 チップ+'+S.gear)},
-      hurt(got,blk){if(blk>0){const v=Math.min(60,(S.gear||0)+blk);if(v>(S.gear||0))note('歯車 +'+(v-(S.gear||0)),'#ffd27a',$('block'),-30);S.gear=v}},
-      after(){if(S.gear>0){note('歯車 解放！','#ffd27a',$('block'),-30);S.gear=0}},
-      row(ab){const g=S.gear||0;ab.appendChild(pill(`歯車 ${g}/60`,g>0,'#ffd27a'));ab.appendChild(pill('♦ 防御×1.5',false,'#ffd27a'))}}},
-  {id:'A23',kind:'gacha',n:'ドラグ',col:'#ff6a2a',who:'火山の国から来た竜人の剣士。傷つくほど怒りの炎が強くなる。♠の剣で、燃えさかる一撃をはなつ。',
+      hurt(got,blk){if(blk>0)this.h.gadd.call(this,blk)},
+      after(ev){if(S.gear>0){note('歯車 解放！','#ffd27a',$('block'),-30);S.gear=0}const n=suitN(ev&&ev.scoring,1);if(n)this.h.gadd.call(this,n*10,$('phpText'))},
+      row(ab){const g=S.gear||0,n=suitN(selSc(),1);ab.appendChild(pill(`歯車 ${g}/60`,g>0,'#ffd27a'));ab.appendChild(pill(n?`♥${n}枚 次の歯車+${n*10}`:'♥1枚で歯車+10',n>0,'#ff9ab0'))}}},
+  {id:'A23',kind:'gacha',n:'ドラグ',col:'#ff6a2a',who:'火山の国から来た竜人の剣士。♦の形のうろこにおおわれ、傷つくほど怒りの炎が強くなる。',
    pr:['「傷が深いほど、炎は熱い」','竜の誇りをかけ、迷宮の王に決闘を申しこみにきた。'],
-   ab:{n:'竜の逆鱗',d:'減った体力1割ごとに倍率+0.5（最大+4）。♠を役に使うと、1枚ごとに敵を燃焼1',s:'体力が減るほど強い'},
+   ab:{n:'竜の逆鱗',d:'減った体力1割ごとに倍率+0.5（最大+4）。♦を役に使うと、1枚ごとに敵を燃焼1。♦の防御は1.5倍（竜のうろこ）',s:'体力が減るほど強い・♦で燃焼'},
    lines:{in:['竜人ドラグ、推参！','かかってこい。焼きつくしてやる','この剣に、竜の炎を'],atk:['燃えろォ！','逆鱗に触れたな！','竜の一太刀、受けてみよ！'],hit:['ぐぅ…効いたぞ…！','いい…もっと来い！','痛みが…炎になる…！'],die:['竜の…炎が…','まだ…燃えたりぬ…','ここまで…か…']},
    sp:{title:'竜炎・逆鱗斬',sub:'― 怒りの炎よ、刃に宿れ ―',style:'flame_back',theme:'fire'},th:'fire',fx:'fire_burst',
-   tap:{g:['✹','♠','✦'],c:['#ff7a2a','#ffd04a','#ff3a2a']},
-   h:{card(c,f){if(c.s===0&&!c.joker)f.post.eburn=(f.post.eburn||0)+1},
+   tap:{g:['✹','♦','✦'],c:['#ff7a2a','#ffd04a','#ff3a2a']},
+   h:{card(c,f){if(c.s!==2||c.joker)return;f.post.eburn=(f.post.eburn||0)+1;if(f.block)f.block=Math.round(f.block*1.5)},
       score(o){o.mult+=rageN()*.5},
       dmg(ev,o){const n=rageN();if(n)o.notes.push('逆鱗 倍率+'+n*.5)},
-      row(ab){const n=rageN();ab.appendChild(pill(`逆鱗 倍率+${n*.5}`,n>0,'#ff9a6a'));ab.appendChild(pill('♠ 燃焼1',false,'#ff9a6a'))}}},
+      row(ab){const n=rageN(),d=suitN(selSc(),2);ab.appendChild(pill(`逆鱗 倍率+${n*.5}`,n>0,'#ff9a6a'));ab.appendChild(pill(d?`♦${d}枚 燃焼${d}・防御×1.5`:'♦ 燃焼1・防御×1.5',d>0,'#ff9a6a'))}}},
  ],
  mahjong:[
-  {id:'H22',kind:'main',n:'ハク',col:'#bfe0ff',who:'白檀楼に住む白竜の賢者。長いひげと白い衣で、千年のあいだ牌の流れを見てきた。おだやかだが、勝負には厳しい。',
-   pr:['「牌は、流れる水のようなものじゃ」','郷を守る白竜として、迷宮の奥の乱れを正しに向かう。'],
-   lines:{in:['白檀楼のハク、卓につこう','ふむ…よい配牌じゃ','千年見てきた流れ、読めぬはずがない'],atk:['ロン。…これも流れじゃ','白竜の息吹、受けよ！','ドラが乗ったのう'],hit:['ほう…やりおる','この程度、かすり傷よ','流れが…乱れたか'],die:['流局…じゃな…','竜も…眠る時が来たか…','郷の者たちよ…すまぬ…']},
-   sp:{title:'白竜の息吹',sub:'― 牌の流れは、竜とともに ―',style:'focus_zoom',theme:'holy'},fx:'wind_cutter'},
-  {id:'H17',kind:'gacha',n:'ゴウ',col:'#ff5a40',who:'白檀楼の用心棒の拳法家。「中」の牌を拳でたたきつける。同じ牌が3つそろうと、防御ごと打ちくだく。',
+  {id:'H17',kind:'main',n:'ゴウ',col:'#ff5a40',who:'白檀楼の用心棒の拳法家。「中」の牌を拳でたたきつける。同じ牌が3つそろうと、防御ごと打ちくだく。',
    pr:['「牌は、拳で語るもんだ」','強い相手を求めて、迷宮の奥へ修行に来た。'],
    ab:{n:'剛拳',d:'同じ牌3枚以上（刻子）を役に使うと倍率+3と敵の防御を破壊。同じ牌2枚（対子）は1組ごとに倍率+1',s:'刻子で倍率+3・防御破壊'},
    lines:{in:['押忍！ ゴウ、参る！','拳であいさつだ','さあ、打ち合おうぜ'],atk:['剛拳、中ッ！','砕けろォ！','押忍ッ！'],hit:['効かねえな！','いい拳だ…！','まだまだァ！'],die:['オレの拳が…','修行…不足…','師匠…押忍…']},
@@ -118,6 +133,15 @@ const R={
    h:{score(o){const g=tri(o.scoring);if(g.t){o.mult+=3*g.t;o.post.breakShield=1}o.mult+=g.p},
       dmg(ev,o){const g=tri(ev.scoring);if(g.t)o.notes.push('剛拳 防御破壊');},
       row(ab){const g=S.sel.length?tri(S.sel):{t:0,p:0};ab.appendChild(pill('刻子 倍率+3・防御破壊',g.t>0,'#ff9a7a'));ab.appendChild(pill('対子 倍率+1',g.p>0&&!g.t,'#ff9a7a'))}}},
+  {id:'H22',kind:'gacha',n:'ハク',col:'#bfe0ff',who:'白檀楼に住む白竜の賢者。長いひげと白い衣で、千年のあいだ牌の流れを見てきた。字牌、とくに「白」の牌に竜の力をこめる。',
+   pr:['「牌は、流れる水のようなものじゃ」','郷を守る白竜として、迷宮の奥の乱れを正しに向かう。'],
+   ab:{n:'白竜の加護',d:'字牌（東南西北白發中）を役に使うと、1枚ごとに倍率+1・チップ+5。「白」の牌は1枚ごとに、さらにダメージ×1.5',s:'字牌で倍率+1・白で×1.5'},
+   lines:{in:['白檀楼のハク、卓につこう','ふむ…よい配牌じゃ','千年見てきた流れ、読めぬはずがない'],atk:['ロン。…これも流れじゃ','白竜の息吹、受けよ！','白が乗ったのう'],hit:['ほう…やりおる','この程度、かすり傷よ','流れが…乱れたか'],die:['流局…じゃな…','竜も…眠る時が来たか…','郷の者たちよ…すまぬ…']},
+   sp:{title:'白竜の息吹',sub:'― 牌の流れは、竜とともに ―',style:'focus_zoom',theme:'holy'},th:'holy',fx:'wind_cutter',
+   tap:{g:['白','竜','✧'],c:['#ffffff','#bfe0ff','#ffe8a0']},
+   h:{card(c,f){if(c.s!==3||c.joker)return;f.madd+=1;f.chip+=5;if(c.r===5)f.xm*=1.5},
+      dmg(ev,o){const w=ev.scoring.filter(c=>c.s===3&&c.r===5).length;if(w)o.notes.push('白竜 ×'+r1(Math.pow(1.5,w)))},
+      row(ab){const sc=selSc(),n=sc.filter(c=>c.s===3).length,w=sc.filter(c=>c.s===3&&c.r===5).length;ab.appendChild(pill(n?`字牌${n}枚 倍率+${n}・チップ+${n*5}`:'字牌1枚ごとに倍率+1・チップ+5',n>0,'#d8ecff'));ab.appendChild(pill(w?`白 ×${r1(Math.pow(1.5,w))}`:'白 ×1.5',w>0,'#ffffff'))}}},
   {id:'H6',kind:'gacha',n:'メイ',col:'#ffe27a',who:'白檀楼の小さな見習い巫女。毎朝、牌にお祈りをする。祈りがとどいた牌は、ほんのり光る。',
    pr:['「この牌に、お祈りしました！」','みんなの幸運を祈るため、勇気を出して迷宮へ。'],
    ab:{n:'祈り牌',d:'ターンのはじめに手札の牌が1枚光る。その牌を役に使うと倍率×2・体力3回復',s:'光る牌で倍率×2'},
@@ -153,11 +177,7 @@ const R={
       row(ab){const g=S.grudge||0;ab.appendChild(pill(`執念 倍率+${g}`,g>0,'#b8c8ff'));ab.appendChild(pill(S.rev>0?'復活 のこり1':'復活 使用ずみ',S.rev>0,'#b8ffcf'))}}},
  ],
  tarot:[
-  {id:'S29',kind:'main',n:'ステラ',col:'#9c8cff',who:'星詠みの塔の占星術師。長い黒髪の青年で、大アルカナの声を聞く。口数は少ないが、星の話になると止まらない。',
-   pr:['「星は、もう答えを知っている」','塔の最上階で見た不吉な星を追って、迷宮へ降りてきた。'],
-   lines:{in:['星が告げていた…ここで会うと','星詠みの塔のステラ。占ってやろう','運命の札は、もう配られている'],atk:['アルカナよ、応えろ！','星の導きのままに','運命は、変えられる'],hit:['…逆位置か','星読みが外れたな…','まだ、星は消えていない'],die:['星が…見えない…','これも…運命か…','師よ…すまない…']},
-   sp:{title:'星辰の審判',sub:'― 星よ、運命を書きかえろ ―',style:'cosmic',theme:'cosmic'},fx:'beam'},
-  {id:'S4',kind:'gacha',n:'フール',col:'#d070ff',who:'大アルカナの0番「愚者」の扉から来た道化師。気まぐれに扉を開いて、思いがけない札を手札に呼ぶ。',
+  {id:'S4',kind:'main',n:'フール',col:'#d070ff',who:'大アルカナの0番「愚者」の扉から来た道化師。気まぐれに扉を開いて、思いがけない札を手札に呼ぶ。',
    pr:['「さあさあ、どの扉が開くかな？」','扉の向こうの「おもしろいこと」を探して、迷宮で遊んでいる。'],
    ab:{n:'愚者の扉',d:'ターンのはじめ、35%で山札（なければ捨て札）から大アルカナが1枚、手札にくわわる。向きはランダム（3枚に1枚 逆位置）',s:'35%で大アルカナが来る'},
    lines:{in:['道化のフール、開幕だよ！','どの扉から出てきたと思う？','さあ、ショーの時間だ！'],atk:['ジャジャーン！','扉の向こうから、こんにちは！','愚者の一手、どうぞ！'],hit:['おっとっと！','いたた…今のは演出だよ？','笑えない冗談だね！'],die:['幕が…おりる…','次の扉は…どこだろう…','アンコールは…なし、か…']},
@@ -168,6 +188,17 @@ const R={
         const i=from.findIndex(c=>c.s===4&&!c.joker),c=from.splice(i,1)[0];c.rv=Math.random()<REV_P?1:0;c._ts=performance.now()+400;S.hand.push(c);S.foolT=S.turnNo;
         setTimeout(()=>{say(`愚者の扉！ ${MAJOR[c.r][0]}${c.rv?'（逆位置）':''}が手札に来た`,'#e0a0ff');snd('upgrade')},500)},
       row(ab){const on=S.foolT===S.turnNo;ab.appendChild(pill(on?'愚者の扉 ひらいた！':'愚者の扉 35%',on,'#e0a0ff'))}}},
+  {id:'S29',kind:'gacha',n:'ステラ',col:'#9c8cff',who:'星詠みの塔の占星術師。長い黒髪の青年で、大アルカナの声を聞く。彼の手にくる札は、いつも星の正しい向きをむいている。',
+   pr:['「星は、もう答えを知っている」','塔の最上階で見た不吉な星を追って、迷宮へ降りてきた。'],
+   ab:{n:'星の正位置',d:'大アルカナが逆位置で来ない（いつも正位置）。大アルカナを役に使うと、1枚ごとに倍率+1',s:'逆位置なし・大アルカナで倍率+1'},
+   lines:{in:['星が告げていた…ここで会うと','星詠みの塔のステラ。占ってやろう','運命の札は、もう配られている'],atk:['アルカナよ、応えろ！','星の導きのままに','運命は、変えられる'],hit:['…星が乱れたか','星読みが外れたな…','まだ、星は消えていない'],die:['星が…見えない…','これも…運命か…','師よ…すまない…']},
+   sp:{title:'星辰の審判',sub:'― 星よ、運命を書きかえろ ―',style:'cosmic',theme:'cosmic'},th:'cosmic',fx:'beam',
+   tap:{g:['★','☾','✧'],c:['#9c8cff','#fff3b0','#d8d0ff']},
+   h:{revP(){return 0},
+      turn(){S.hand.forEach(c=>{if(c.s===4&&c.rv)c.rv=0})},
+      card(c,f){if(c.s===4&&!c.joker)f.madd+=1},
+      dmg(ev,o){const n=majors(ev.scoring);if(n)o.notes.push('正位置の星 倍率+'+n)},
+      row(ab){const n=majors(selSc());ab.appendChild(pill('いつも正位置',true,'#d8d0ff'));ab.appendChild(pill(n?`大アルカナ${n}枚 倍率+${n}`:'大アルカナ1枚ごとに倍率+1',n>0,'#c8b8ff'))}}},
   {id:'S23',kind:'gacha',n:'アストラ',col:'#8aa8ff',who:'星と星のあいだに住む宇宙の精霊。大アルカナが2枚以上そろうと共鳴し、その力をもう一度ひびかせる。',
    pr:['「星たちが、歌っている」','遠い星座から、こぼれた光を集めにやってきた。'],
    ab:{n:'星の共鳴',d:'大アルカナを2枚以上いっしょに使うと、1枚ずつの効果がもう一度出る（よい効果だけ：チップ・倍率・回復・防御・敵への効果など。反動はもう一度は出ない）',s:'大アルカナ2枚以上で効果2回'},
@@ -192,10 +223,15 @@ const R={
         if(!nx.length)ab.appendChild(pxText('（山札なし）',{size:12,scale:2,color:'#998'}))}}},
  ],
  colors:[
-  {id:'C4',kind:'main',n:'クロマ',col:'#4cc8ff',who:'クロマシティの小さな絵かき。パレットと大きな筆で、札に色をぬって戦う。好きな色は「ぜんぶ」。',
-   pr:['「ぜんぶの色で、描いちゃえ！」','街の色がぬすまれた事件を追って、迷宮にとびこんだ。'],
-   lines:{in:['クロマ、参上！ きょうは何色にしよっかな','いい色してるね、キミ！','パレットの準備、ばっちり！'],atk:['ぬりぬり…ドーン！','つなげて、つなげて、えいっ！','カラーズ！ 完成！'],hit:['わわっ、絵の具がこぼれた！','いったーい！','まだ下描きだもん！'],die:['キャンバスが…まっしろ…','もっと…描きたかったな…','ママ…ごめん…']},
-   sp:{title:'パレット・ドリーム',sub:'― 世界を、ぜんぶの色で ―',style:'ring_spin',theme:'water'},fx:'water_splash'},
+  {id:'C8',kind:'main',n:'ドリップ',col:'#5ee07a',who:'絵の具をしたたらせる、緑の髪の路地裏アーティスト。同じ色をかさねるほど、絵の具は敵にしみこむ。',
+   pr:['「同じ色を、かさねて、かさねて」','街の壁をぜんぶ自分の絵にするため、まずは迷宮の壁から。'],
+   ab:{n:'したたる絵の具',d:'同じ色（ワイルドもその色に数える）を3枚使うと×1.5、4枚以上で×3。さらに3枚以上なら、その色で敵に：青→凍結2・赤→燃焼4・黄→麻痺2・緑→毒4',s:'同じ色で ×3と状態異常'},
+   lines:{in:['ドリップ参上。壁はどこだい？','いい色、もらってくぜ','かさね塗り、始めるか'],atk:['したたれ！','かさねて…ブチまけろ！','アートは爆発だぜ'],hit:['おっと、絵の具がはねた','いい刺激だ','チッ…下地がくずれた'],die:['作品…未完成…','色が…にごる…','サインだけ…のこしとく…']},
+   sp:{title:'ドリップ・アート',sub:'― かさねた色が、したたり落ちる ―',style:'ink_brush',theme:'poison'},th:'poison',fx:'water_splash',
+   tap:{g:['●','●','✦'],c:['#5ee07a','#2a9bff','#ffd21a'],dy:26},
+   h:{score(o){const d=dripOf(o.scoring);o.xm*=d.x;if(d.t>=3&&d.col>=0){const[k,v]=DRIP[d.col];o.post[k]=(o.post[k]||0)+v}},
+      dmg(ev,o){const d=dripOf(ev.scoring);if(d.x>1)o.notes.push(`絵の具 ×${d.x}・${DRIP[d.col][2]}`)},
+      row(ab){const d=dripOf(S.sel);ab.appendChild(pill(d.x>1?`同じ色${d.t}枚 ×${d.x}・${DRIP[d.col][2]}`:'同じ色3枚×1.5・4枚×3',d.x>1,'#9cf0b0'))}}},
   {id:'C19',kind:'gacha',n:'ニジ',col:'#ff9ae0',who:'クロマシティの、虹色の髪の女の子。色がたくさん集まるほど、虹の橋は大きく、強くなる。',
    pr:['「ぜんぶの色、つなげちゃお！」','雨あがりの空にかかる「消えない虹」を探している。'],
    ab:{n:'虹の架け橋',d:'役に使った札の色の種類（ワイルドはのぞく）で倍率がかわる：2色×1.5・3色×2・4色×3',s:'色の種類で ×3まで'},
@@ -205,22 +241,19 @@ const R={
    h:{score(o){o.xm*=nijiX(o.scoring)},
       dmg(ev,o){const x=nijiX(ev.scoring);if(x>1)o.notes.push('虹 ×'+x)},
       row(ab){const n=new Set(S.sel.filter(c=>c.s!==4).map(c=>c.s)).size,x=NIJI[n]||1;ab.appendChild(pill(x>1?`虹 ${n}色 ×${x}`:'2色×1.5・3色×2・4色×3',x>1,'#ffc8f0'))}}},
-  {id:'C8',kind:'gacha',n:'ドリップ',col:'#5ee07a',who:'絵の具をしたたらせる、緑の髪の路地裏アーティスト。同じ色をかさねるほど、絵の具は敵にしみこむ。',
-   pr:['「同じ色を、かさねて、かさねて」','街の壁をぜんぶ自分の絵にするため、まずは迷宮の壁から。'],
-   ab:{n:'したたる絵の具',d:'同じ色（ワイルドもその色に数える）を3枚使うと×1.5、4枚以上で×3。さらに3枚以上なら、その色で敵に：青→凍結2・赤→燃焼4・黄→麻痺2・緑→毒4',s:'同じ色で ×3と状態異常'},
-   lines:{in:['ドリップ参上。壁はどこだい？','いい色、もらってくぜ','かさね塗り、始めるか'],atk:['したたれ！','かさねて…ブチまけろ！','アートは爆発だぜ'],hit:['おっと、絵の具がはねた','いい刺激だ','チッ…下地がくずれた'],die:['作品…未完成…','色が…にごる…','サインだけ…のこしとく…']},
-   sp:{title:'ドリップ・アート',sub:'― かさねた色が、したたり落ちる ―',style:'ink_brush',theme:'poison'},th:'poison',fx:'water_splash',
-   tap:{g:['●','●','✦'],c:['#5ee07a','#2a9bff','#ffd21a'],dy:26},
-   h:{score(o){const d=dripOf(o.scoring);o.xm*=d.x;if(d.t>=3&&d.col>=0){const[k,v]=DRIP[d.col];o.post[k]=(o.post[k]||0)+v}},
-      dmg(ev,o){const d=dripOf(ev.scoring);if(d.x>1)o.notes.push(`絵の具 ×${d.x}・${DRIP[d.col][2]}`)},
-      row(ab){const d=dripOf(S.sel);ab.appendChild(pill(d.x>1?`同じ色${d.t}枚 ×${d.x}・${DRIP[d.col][2]}`:'同じ色3枚×1.5・4枚×3',d.x>1,'#9cf0b0'))}}},
+  {id:'C4',kind:'gacha',n:'クロマ',col:'#4cc8ff',who:'クロマシティの小さな絵かき。パレットと大きな筆で、札から札へ線をつないで、らくがきのように描きあげる。好きな色は「ぜんぶ」。',
+   pr:['「ぜんぶの色で、描いちゃえ！」','街の色がぬすまれた事件を追って、迷宮にとびこんだ。'],
+   ab:{n:'らくがきチェイン',d:'チェイン系の役（チェイン2〜5）で攻撃すると、つないだ札1枚ごとに倍率+1。チェイン5なら、さらに体力5回復',s:'チェインで1枚ごとに倍率+1'},
+   lines:{in:['クロマ、参上！ きょうは何色にしよっかな','いい色してるね、キミ！','パレットの準備、ばっちり！'],atk:['ぬりぬり…ドーン！','つなげて、つなげて、えいっ！','カラーズ！ 完成！'],hit:['わわっ、絵の具がこぼれた！','いったーい！','まだ下描きだもん！'],die:['キャンバスが…まっしろ…','もっと…描きたかったな…','ママ…ごめん…']},
+   sp:{title:'パレット・ドリーム',sub:'― 世界を、ぜんぶの色で ―',style:'ring_spin',theme:'water'},th:'water',fx:'water_splash',
+   tap:{g:['✎','●','〜'],c:['#4cc8ff','#ff5a5a','#ffd21a','#2ec85a']},
+   h:{score(o){if(!CHAIN.includes(o.key))return;o.mult+=o.scoring.length;if(o.key==='c5')o.heal+=5},
+      dmg(ev,o){if(CHAIN.includes(ev.key))o.notes.push('らくがきチェイン 倍率+'+ev.scoring.length)},
+      row(ab){let ev=null;try{ev=S.sel.length?evaluate(S.sel):null}catch(e){}const on=!!(ev&&CHAIN.includes(ev.key));
+        ab.appendChild(pill(on?`チェイン${ev.scoring.length} 倍率+${ev.scoring.length}${ev.key==='c5'?'・体力+5':''}`:'チェインで1枚ごとに倍率+1',on,'#9ce0ff'))}}},
  ],
  hana:[
-  {id:'T1',kind:'main',n:'ツキ',col:'#ff7aa8',who:'月影の里の花札使い。桃色の着物の少女で、十二か月の札で季節をあやつる。満月の夜がいちばん強い。',
-   pr:['「月が満ちたら、わたしの番」','里に咲かなくなった桜をとりもどすため、迷宮をのぼる。'],
-   lines:{in:['月影の里のツキ、参ります','今宵の月は…わたしの味方','花も月も、ぜんぶ見ていてね'],atk:['花よ、月よ、舞って！','こいこい…ううん、ここで勝負！','季節の巡り、受けてみて！'],hit:['きゃっ…着物がよごれちゃう','まだ、だいじょうぶ…','むぅ…油断しちゃった'],die:['月が…欠けていく…','里のみんな…ごめんね…','また…満月の夜に…'],koi:['こいこい！','まだまだ…こいこい！','もうちょっとだけ、欲ばっちゃお','満月まで、待とうかな']},
-   sp:{title:'月華・花吹雪',sub:'― 満ちる月に、桜が舞う ―',style:'ink_brush',theme:'holy'}},
-  {id:'T5',kind:'gacha',n:'ミナモ',col:'#7fe0ff',who:'湖の水面に立つ、白い衣の神職。水鏡にうつした「こいこい」は、体力を減らされても半分のこる。',
+  {id:'T5',kind:'main',n:'ミナモ',col:'#7fe0ff',who:'湖の水面に立つ、白い衣の神職。水鏡にうつした「こいこい」は、体力を減らされても半分のこる。',
    pr:['「水面は、すべてをうつします」','里の湖が濁った理由をたしかめに、迷宮の水源へ向かう。'],
    ab:{n:'水鏡',d:'こいこい中に敵の番で体力が減っても、ためた回数が半分（切り上げ）のこる。こいこいをためた勝負を打つと体力6回復',s:'こいこいが消えにくい'},
    lines:{in:['ミナモと申します。水のごとく','水面が…さわいでいますね','静かに、まいりましょう'],atk:['水鏡よ、うつせ','波紋、ひろがれ','清めの一撃'],hit:['水面が…ゆれました','まだ、濁ってはいません','…静まりなさい'],die:['水が…ひいていく…','湖に…かえります…','どうか…澄んだままで…'],koi:['こいこい。水鏡にうつしておきます','もう少し、ためましょう','波は、まだ高くなります']},
@@ -229,6 +262,17 @@ const R={
    h:{koiKeep(n){return Math.ceil(n/2)},
       after(){if(S.lastKx>0){heal(6);note('水鏡 体力+6','#8ef',null,-70)}},
       row(ab){ab.appendChild(pill(S.koi>0?'水鏡：減っても半分のこる':'水鏡：こいこいが消えにくい',S.koi>0,'#8ef'))}}},
+  {id:'T1',kind:'gacha',n:'ツキ',col:'#ff7aa8',who:'月影の里の花札使い。桃色の着物の少女で、十二か月の札で季節をあやつる。めぐる月の札を、いちばん美しく咲かせる。',
+   pr:['「月が満ちたら、わたしの番」','里に咲かなくなった桜をとりもどすため、迷宮をのぼる。'],
+   ab:{n:'十二月の巡り',d:'戦闘のはじめに「今月」がランダムで決まり、ターンごとに1月→2月…と進む（12月の次は1月）。今月の札を役に使うと、1枚ごとに倍率+2（光札なら+4）',s:'今月の札で倍率+2'},
+   lines:{in:['月影の里のツキ、参ります','今宵の月は…わたしの味方','花も月も、ぜんぶ見ていてね'],atk:['花よ、月よ、舞って！','こいこい…ううん、ここで勝負！','季節の巡り、受けてみて！'],hit:['きゃっ…着物がよごれちゃう','まだ、だいじょうぶ…','むぅ…油断しちゃった'],die:['月が…欠けていく…','里のみんな…ごめんね…','また…満月の夜に…'],koi:['こいこい！','まだまだ…こいこい！','もうちょっとだけ、欲ばっちゃお','来月まで、待とうかな']},
+   sp:{title:'月華・花吹雪',sub:'― 満ちる月に、桜が舞う ―',style:'ink_brush',theme:'holy'},th:'holy',
+   tap:{g:['✿','☾','❀'],c:['#ff9ac0','#fff3b0','#ffd6e6']},
+   h:{start(){S.tmon0=1+(Math.random()*12|0);S.tmonB=S.turnNo||0},end(){S.tmon0=0},
+      card(c,f){const m=tMon();if(m&&c.r===m&&!c.joker)f.madd+=c.s===0?4:2},
+      dmg(ev,o){const m=tMon();if(!m)return;const v=ev.scoring.reduce((t,c)=>t+(c.r===m?(c.s===0?4:2):0),0);if(v)o.notes.push('十二月の巡り 倍率+'+v)},
+      glow(c){const m=tMon();return m&&c.r===m?'g-mon':''},
+      row(ab){const m=tMon();ab.appendChild(pill(m?'今月：'+monName(m):'今月：つぎの戦闘で決まる',!!m,'#ffb0d0'));if(m)ab.appendChild(pxText('今月の札 倍率+2・光+4',{size:12,scale:2,color:'#ffc8e0'}))}}},
   {id:'T21',kind:'gacha',n:'ポンタ',col:'#d0a060',who:'月影の里のいたずらたぬき。葉っぱを頭にのせると、手札の1枚がどんな札にも化ける。',
    pr:['「ぽん！ どの札に化けよっか？」','おいしいものと楽しいことを探して、迷宮にまぎれこんだ。'],
    ab:{n:'化け札',d:'ターンのはじめに手札の1枚が「化け札」になる。化け札は、役がいちばん強くなる札（どの月・どの種類にも）に化ける',s:'1枚がなんにでも化ける'},
@@ -290,8 +334,10 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
   /* 専用召喚の SSR：まだ仲間になっていないキャラを1人（かぶらない） */
   give(k){const c=pick(this.lockedOf(k));if(!c)return null;this.own(c.id);this.faces();return c},
   drop(k){return this.give(k)},dropOk(k){return this.lockedOf(k).length>0},
-  sig(k){return this.cur(k).kind!=='gacha'},
-  ab(k){const c=this.cur(k);return c.kind==='gacha'?c.ab:{n:(BASE[k||SYSK].abil||[])[0],d:(BASE[k||SYSK].abil||[])[1],s:(BASE[k||SYSK].abil||[])[0]}},
+  /* 固有能力（テーマのもとの能力）は はじめの姿だけ。主役と仲間は自分の能力 */
+  sig(k){return this.cur(k).kind==='base'},
+  abOf(c){return c&&c.kind!=='base'&&c.ab?c.ab:null},
+  ab(k){const c=this.cur(k),a=this.abOf(c);return a||{n:(BASE[k||SYSK].abil||[])[0],d:(BASE[k||SYSK].abil||[])[1],s:(BASE[k||SYSK].abil||[])[0]}},
   pr(k){const c=this.cur(k);return c.kind==='base'?(BPR[k]||['','']):c.pr},
   /* 絵のキー：自分のポーズ → 自分の idle → テーマの絵。待機アニメ（l0..）は自分のだけ（なければ null＝止め絵） */
   mo(k,p){k=k||SYSK;const c=this.cur(k),x=isX(k,c);const ids=(x?['T23X']:[]).concat(c.kind==='base'?[]:[c.id]).filter(i=>has('mo_'+i+'_idle'));
@@ -303,7 +349,7 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
     if(f==='img'){if(isX(k,c)&&has('mo_T23X_idle'))return 'mo_T23X_idle';return has('mo_'+c.id+'_idle')?'mo_'+c.id+'_idle':B.img}
     if(f==='n')return isX(k,c)&&c.nX?c.nX:c.n;
     return c[f]!=null?c[f]:B[f]},
-  abil(k){const c=this.cur(k);return c.kind==='gacha'?[c.ab.n,c.ab.d]:BASE[k].abil},
+  abil(k){const a=this.abOf(this.cur(k));return a?[a.n,a.d]:BASE[k].abil},
   lines(k){const c=this.cur(k),B=BASE[k].lines;if(c.kind==='base'||!c.lines)return B;const o=Object.assign({},B,c.lines);if(isX(k,c)&&c.linesX)Object.assign(o,c.linesX);return o},
   sp(k){const c=this.cur(k),B=BASE[k].sp;if(c.kind==='base')return B;if(isX(k,c)&&c.spX)return c.spX;return c.sp||B},
   royalPic(){const im=CHARS.trump.img;return im==='ch_ace'&&has('ace_cut')?'ace_cut':im},
@@ -317,11 +363,12 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
   glow(c){return this.on('glow',c)||''},
   koiKeep(n){return this.on('koiKeep',n)||0},
   hurtV(v){const r=this.on('hurtV',v);return typeof r==='number'&&isFinite(r)?r:v},
+  revP(){const r=this.on('revP');return typeof r==='number'&&isFinite(r)?r:1},
   row(ab){this.on('row',ab)},
-  atkTheme(){const c=this.cur(SYSK);if(isX(SYSK,c))return 'blood';return c.kind==='gacha'?c.th||null:null},
+  atkTheme(){const c=this.cur(SYSK);if(isX(SYSK,c))return 'blood';return c.kind!=='base'?c.th||null:null},
   atkFx(ev,lv){const c=this.cur(SYSK);if(isX(SYSK,c))return lv<=5?'explosion':null;return c.fx&&lv<=3?c.fx:null},
   allText(){let t='鬼神降臨イブキ';for(const id in ALL){const c=ALL[id];[c.sp,c.spX].forEach(s=>{if(s)t+=s.title+s.sub})}return t},
-  /* タップの演出：仲間は自分の文字と色（主役・はじめの姿はテーマの演出） */
+  /* タップの演出：主役と仲間は自分の文字と色（はじめの姿はテーマの演出） */
   tap(k){const c=this.cur(k);if(!c||!c.tap||!window.TAPFX)return null;const nm='v_'+c.id;if(!TAPFX[nm])TAPFX[nm]=tapFx(c.tap);return nm},
   /* カットインの顔の位置（GFX.tables.FACE）：idle の絵の、上の不透明な所から見つける */
   faces(){const T=window.GFX&&GFX.tables&&GFX.tables.FACE;if(!T)return;for(const id in ALL)faceOf(T,'mo_'+id+'_idle');faceOf(T,'mo_T23X_idle')},
@@ -330,8 +377,8 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
   portraitSrc(c){return c?this.thumb(c,c.k):''},
   pickHTML(k){if(!R[k])return '';const cur=this.cur(k),busy=!this.canSet(k);
     return `<div class="vs-wrap"><div class="vs-h"><span>キャラをえらぶ</span><small>${this.ownedOf(k).length}/${this.list(k).length}</small></div><div class="vs-row${busy?' busy':''}" data-k="${k}">${this.list(k).map(c=>{const own=this.isOwned(c),on=c===cur;
-      const tag=c.kind==='base'?'はじめ':c.kind==='main'?'主役':'仲間';const sub=!own?'専用召喚で出る':c.kind==='gacha'?c.ab.s:(BASE[k].abil||[''])[0];
-      return `<button class="vs-c${on?' on':''}${own?'':' lock'}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(c.kind==='gacha'?c.ab.n+'：'+c.ab.d:(BASE[k].abil||['',''])[1]):'専用召喚（ガチャ）のSSRで仲間になる')}"><em>${tag}</em><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}${c.kind==='base'?'<br><small>（はじめの姿）</small>':''}</span><small>${esc(sub)}</small></button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
+      const tag=c.kind==='base'?'はじめ':c.kind==='main'?'主役':'仲間';const a=this.abOf(c),sub=!own?'専用召喚で出る':a?a.s:(BASE[k].abil||[''])[0];
+      return `<button class="vs-c${on?' on':''}${own?'':' lock'}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(a?a.n+'：'+a.d:(BASE[k].abil||['',''])[1]):'専用召喚（ガチャ）のSSRで仲間になる')}"><em>${tag}</em><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}${c.kind==='base'?'<br><small>（はじめの姿）</small>':''}</span><small>${esc(sub)}</small></button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
   pickBind(p,k,done){p.querySelectorAll('.vs-c').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const id=b.dataset.id,c=id==='base'?BE[k]:ALL[id];
     if(!this.isOwned(c)){snd('deselect');b.classList.remove('nope');void b.offsetWidth;b.classList.add('nope');try{HUB.toast('専用召喚（ガチャ）のSSRで仲間になる')}catch(e){}return}
     if(!this.canSet(k)){snd('deselect');try{HUB.toast('冒険が終わったら変えられる')}catch(e){}return}
@@ -392,6 +439,7 @@ const st=document.createElement('style');st.id='rosterCSS';st.textContent=`
 #hand .card.glow{animation:vsGlow 1.2s ease-in-out infinite}
 #hand .card.g-pray{box-shadow:0 0 0 3px #ffe27a,0 0 16px 4px rgba(255,226,122,.85)!important}
 #hand .card.g-bake{box-shadow:0 0 0 3px #9ce870,0 0 16px 4px rgba(156,232,112,.85)!important}
+#hand .card.g-mon{box-shadow:0 0 0 3px #ff9ac0,0 0 16px 4px rgba(255,154,192,.8)!important}
 @keyframes vsGlow{50%{filter:brightness(1.18)}}
 #ability .vs-gauge{display:inline-block;width:110px;height:12px;border-radius:6px;background:rgba(0,0,0,.6);border:1px solid #ff9a6a;overflow:hidden;vertical-align:middle}
 #ability .vs-gauge i{display:block;height:100%;background:linear-gradient(90deg,#ff5a3a,#ffd04a)}

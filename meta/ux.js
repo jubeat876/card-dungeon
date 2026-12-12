@@ -111,9 +111,12 @@ addEventListener('pointerdown',e=>{if(e.button>0)return;UX.tap={x:e.clientX,y:e.
 /* =================================================================== タイトル：ゲームの5人を並べる */
 const ORD=['tarot','mahjong','trump','colors','hana'];
 UX.lineup=function(){const t=document.getElementById('m-title');if(!t)return;{const o=t.querySelector('.ux-tl');if(o)o.remove()}/* えらんだキャラが変わっていたら並べなおす */const ks=ORD.filter(k=>typeof CHARS!=='undefined'&&CHARS[k]);if(!ks.length)return;
-  t.insertAdjacentHTML('afterbegin',`<div class="ux-tl">${IMG('title_logo')?`<img class="ux-logo" src="${IMG('title_logo')}" alt="ディメンション・ラビリンス">`:''}<div class="ux-line">${ks.map((k,i)=>`<div class="ux-ch c${i}" style="--c:${CHARS[k].col}"><i></i><img src="${PIC(CHR.mo(k,'idle'),CHARS[k].img)}" alt="${CHARS[k].n}"></div>`).join('')}</div></div>`)};
+  /* まとめ絵（kv_title：主役5人の ChatGPT の絵・data/kv.js）があれば、それを背景にして、立ち絵の並びは出さない */
+  const kv=!!IMG('kv_title');
+  t.insertAdjacentHTML('afterbegin',`<div class="ux-tl${kv?' kv':''}">${IMG('title_logo')?`<img class="ux-logo" src="${IMG('title_logo')}" alt="ディメンション・ラビリンス">`:''}${kv?'':`<div class="ux-line">${ks.map((k,i)=>`<div class="ux-ch c${i}" style="--c:${CHARS[k].col}"><i></i><img src="${PIC(CHR.mo(k,'idle'),CHARS[k].img)}" alt="${CHARS[k].n}"></div>`).join('')}</div>`}</div>`)};
 {const _t=META.title;META.title=function(){const r=_t.apply(this,arguments);UX.lineup();return r}}
-{const _bg=META.bg;META.bg=function(t){_bg.apply(this,arguments);if(t==='title'&&IMG('home_bg')&&document.querySelector('#m-title .ux-tl')){const b=this.el().querySelector('.m-bg');b.style.backgroundImage=`url(${IMG('home_bg')})`}}}
+{const _bg=META.bg;META.bg=function(t){_bg.apply(this,arguments);const b=this.el().querySelector('.m-bg');if(!b)return;const kv=t==='title'&&IMG('kv_title');b.toggleAttribute('data-kv',!!kv);
+  if(kv)b.style.backgroundImage=`url(${IMG('kv_title')})`;else if(t==='title'&&IMG('home_bg')&&document.querySelector('#m-title .ux-tl'))b.style.backgroundImage=`url(${IMG('home_bg')})`}}
 {const m=document.getElementById('meta');if(m&&m.classList.contains('title')){UX.lineup();META.bg('title')}}
 
 const st=document.createElement('style');st.id='uxCSS';st.textContent=`
@@ -136,6 +139,10 @@ const st=document.createElement('style');st.id='uxCSS';st.textContent=`
 #meta .m-bg[data-t=title]{filter:brightness(.85)}
 #meta.title .m-tap{z-index:4}
 #meta>.ux-ghost{z-index:60}.ux-ghost *{animation:none!important}
+#meta .m-bg[data-kv]{background-position:50% 0!important;filter:none!important}
+#meta .m-bg[data-kv]::before{display:none!important}
+.ux-tl.kv::after{content:'';position:absolute;left:0;right:0;bottom:0;height:32%;background:linear-gradient(transparent,rgba(8,4,16,.62));z-index:1}
+@media (min-aspect-ratio:4/3){#meta .m-bg[data-kv]{background-size:contain!important;background-repeat:no-repeat!important;background-position:50% 50%!important}}
 @media (min-aspect-ratio:4/3){.ux-line{height:60vh;bottom:12%;left:max(4%,calc(50% - 46vh));right:max(4%,calc(50% - 46vh))}.ux-logo{width:min(32vw,420px);top:1%}#meta.title .m-tap{bottom:4%}}
 `;document.head.appendChild(st);
 })();

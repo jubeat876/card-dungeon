@@ -270,6 +270,7 @@ button.play{border-image:none;background:linear-gradient(180deg,#ff6a96,#b0204e)
 <script src="data/chars-1.js"></script>
 <script src="data/chars-2.js"></script>
 <script src="data/chars-3.js"></script>
+<script src="data/kv.js"></script>
 <!-- エフェクト（光・粒子・斬撃だけコードで描く。キャラの絵は BGPIC の ChatGPT 画像）。fx/ が無くてもゲームは動く -->
 <script src="fx/core.js"></script>
 <script src="fx/effects/physical.js"></script>
@@ -1576,7 +1577,7 @@ async function chooseChar(){const ks=Object.keys(CHARS);const items=ks.map(k=>{c
     return{n:C.n,d:`【${C.t}】${C.who}\n能力「${ABIL[k][0]}」${ABIL[k][1]}`,col:C.col,node:w}});
   const i=await choiceScreen('札使いをえらぶ','五つの次元から、同じ日に召喚された札使いたち。\nだれの札で、迷宮に挑む？',items,{skip:false});setChar(ks[i])}
 function setChar(k){HERO.el&&(HERO.el.style.display='none');SYSK=k;LS.set('k52_char',k);ever('chars',k);Object.keys(cardCache).forEach(x=>delete cardCache[x]);setHelp()}
-function setHelp(){T($('help'),CHARS[SYSK].help+'\n'+(HXLINE[SYSK]||HXLINE.other)+'\n固有能力「'+ABIL[SYSK][0]+'」'+ABIL[SYSK][1]+'\n役を続けるとCOMBO。敵を倒すとカード強化。属性で状態異常。アイコンにマウスを乗せると説明が出ます',{size:12,scale:1,color:'#998',maxW:Math.min(900,innerWidth-30),fit:1})}
+function setHelp(){T($('help'),CHARS[SYSK].help+'\n'+(HXLINE[SYSK]||HXLINE.other)+'\n'+(window.CHR&&!CHR.sig()?'能力':'固有能力')+'「'+ABIL[SYSK][0]+'」'+ABIL[SYSK][1]+'\n役を続けるとCOMBO。敵を倒すとカード強化。属性で状態異常。アイコンにマウスを乗せると説明が出ます',{size:12,scale:1,color:'#998',maxW:Math.min(900,innerWidth-30),fit:1})}
 
 const FAMACT={mecha:['guard','multi'],dragon:['big','stat'],beast:['multi','big'],chimera:['stat','multi'],slime:['heal','stat'],golem:['guard','big'],undead:['stat','curse'],demon:['buff','big'],insect:['stat','multi'],spirit:['stat','heal'],sin:['curse','big'],god:['heal','big']};
 const FLOORS=[
@@ -1654,14 +1655,14 @@ async function walk(guard,boss){S.enemy=null;if(S.foes){setupFoes([{}]);S.foes=n
   st.classList.remove('walking');
   if(guard)BGM.play(boss?'final':'boss');ui.innerHTML=''}
 function startBattle(e){const list=Array.isArray(e)?e:[e];e=list[0];setupFoes(list);HERO.show();list.forEach(f=>{const sp=foeEl(f,'f-spr');const t=(FAMNAME[f.fam]||'')+(ELEM[f.el]?'・'+ELEM[f.el].n+'属性':'');tip(sp,f.name+(t?'　〈'+t+'〉':''),monInfo(f));markSeen(f.id)});bgKey=(BGPIC['bg_'+e.fam]||(document.body.classList.contains('dotmode')&&DOTIMG.b['bg_'+e.fam]))?'bg_'+e.fam:'bg_walk';drawBg();
-  /* 固有能力（星詠み・ドラ…）は主役とはじめの姿だけ。ガチャの仲間は自分の能力（meta/roster.js の CHR） */const sig=CHR.sig();
+  /* 固有能力（星詠み・ドラ…）は はじめの姿だけ。主役とガチャの仲間は自分の能力（meta/roster.js の CHR） */const sig=CHR.sig();
   S.cards.forEach(c=>{if(c.rv)c.rv=0});S.koi=0;S.flip=SYSK==='tarot'&&sig?1:0;/* 逆位置・こいこい・向きの入れかえは戦闘ごと */
   S.deck=shuffle(S.cards.slice());S.discard=[];if(SYSK==='tarot'&&sig){const i=S.deck.findIndex(c=>c.s===4);if(i>=0)S.deck.push(...S.deck.splice(i,1))}S.dora=null;if(SYSK==='mahjong'&&sig){const d=SYS().deck();S.dora=d[Math.random()*d.length|0]}S.lastC=null;S.hand=[];S.sel=[];S.st=emptySt();
   S.sealN=0;S.shrink=0;S.handBonus=0;S.tenho=1;S.keep=0;S.ovf=0;S.jk=SYSK==='trump'?((S.eq&&S.eq.jk)||0)+(has('rjoker')?1:0):0;/* ジョーカーはトランプだけ（ほかの札だと点数が計算できずNaNになっていた） */S.discards=(dl(4)?1:2)+(has('dice')?1:0)+((S.eq&&S.eq.disc)||0);S.combo=0;S.busy=false;S.block=0;CHR.on('start');
   list.forEach((f,i)=>{focusFoe(f);resetAct();const sp=$('enemySprite');drawSprite(sp,f);sp.style.visibility='';sp.className='f-spr m-'+(MOTION[f.fam]||'breathe')+(f.guard?' boss':'');idleVary(sp);const act=$('enemyAct');act.style.opacity='0';setTimeout(()=>{act.style.opacity='';aura('enter',1900,act)},i*450)});focusFoe(e);hideOverlay();clearCenter();$('stage').classList.remove('walking');say('');turnStart();setTimeout(()=>speak('in',true),1500+(list.length-1)*450);window.GFX&&GFX.prewarm()}
 function handSize(){return 8+(has('bag')?1:0)+(sin('gluttony')?3:0)+((S.eq&&S.eq.hand)||0)}
 function maxPlay(){return sin('sloth')?3:5}
-function draw(n){let k=0;while(S.hand.length<n){if(!S.deck.length){if(!S.discard.length)break;S.deck=shuffle(S.discard);S.discard=[]}let c=S.deck.pop();if(S.jk>0&&Math.random()<JOKER_P*(dl(9)?.5:1)*(has('rjoker')?4:1)){S.deck.push(c);S.jk--;c={joker:true,r:15,s:4,uid:Math.random()};S.newJoker=1}if(SYSK==='tarot'&&c.s===4&&!c.joker)c.rv=Math.random()<REV_P?1:0;/* 大アルカナは引くたびに向きが決まる */c._ts=performance.now()+k++*150;S.hand.push(c)}}
+function draw(n){let k=0;while(S.hand.length<n){if(!S.deck.length){if(!S.discard.length)break;S.deck=shuffle(S.discard);S.discard=[]}let c=S.deck.pop();if(S.jk>0&&Math.random()<JOKER_P*(dl(9)?.5:1)*(has('rjoker')?4:1)){S.deck.push(c);S.jk--;c={joker:true,r:15,s:4,uid:Math.random()};S.newJoker=1}if(SYSK==='tarot'&&c.s===4&&!c.joker)c.rv=Math.random()<REV_P*CHR.revP()?1:0;/* 大アルカナは引くたびに向きが決まる（ステラ S29 は逆位置で来ない：meta/roster.js） */c._ts=performance.now()+k++*150;S.hand.push(c)}}
 async function turnStart(){const p=S.st;S.turnNo=(S.turnNo||0)+1;const kb=has('dshield')?Math.min(50,(S.keep||0)+(S.block||0)):0;S.keep=0;S.block=(has('iron')?5:0)+(sin('sloth')?10:0)+kb;if(kb>0)setTimeout(()=>floatAt($('block'),'ダイヤの盾 防御+'+kb,'#8cf',2,-30),400);{const q=S.eq||{};S.block+=(q.def||0)+(q.pdef||0);if(q.pheal&&S.hp<S.maxhp)heal(q.pheal)}
   if(p.bless>0){heal(p.bless*2);p.bless--}
   await CHR.onA('turnA');/* 仲間の能力：ターンのはじめ（イブキの鬼化など） */
@@ -1898,7 +1899,7 @@ function abilityRow(){let ab=$('ability');if(!ab){ab=document.createElement('div
   const ykp=()=>{const yp=pill('役満',false,'#ffe040');yp.style.cursor='pointer';yp.onclick=()=>{SFX.click();openYakuman()};tip(yp,'役満','5枚でつくる特別な役（10種）。押すと条件の一覧');ab.appendChild(yp)};
   const rvn=()=>{const nr=S.hand.filter(c=>c.s===4&&c.rv).length;if(nr)ab.appendChild(pxText('逆位置 '+nr+'枚',{size:12,scale:2,color:'#f9a'}))};
   const koip=()=>{if(S.koi>0){const kp=pill(`こいこい${S.koi}回 次の勝負×${koiX(S.koi)}`,true,'#ffe040');tip(kp,'こいこい','次に「攻撃する！」で出した役のダメージが×'+koiX(S.koi)+'。敵の番に体力が減ると消える');ab.appendChild(kp)}};
-  if(!CHR.sig()){/* ガチャの仲間：自分の能力のようす（meta/roster.js） */CHR.row(ab);if(SYSK==='mahjong')ykp();if(SYSK==='tarot')rvn();if(SYSK==='hana')koip();return}
+  if(!CHR.sig()){/* 主役・ガチャの仲間：自分の能力のようす（meta/roster.js） */CHR.row(ab);if(SYSK==='mahjong')ykp();if(SYSK==='tarot')rvn();if(SYSK==='hana')koip();return}
   if(SYSK==='trump'&&S.order){if(S.orderDone){ab.appendChild(pill('ファイナル・ロイヤル 発動済み',true));return}
     S.order.forEach(t=>{const im=document.createElement('img');im.src=cardURL({r:t.r,s:t.s},'classic');im.className='ordc'+(t.lit?' on':'');im.title=SUITN[t.s]+'の'+rname(t.r)+(t.lit?'（そろった）':'');ab.appendChild(im)});ab.appendChild(pxText(S.order.filter(t=>t.lit).length+'/5',{size:12,scale:2,color:'#ffe040'}))}
   else if(SYSK==='mahjong'&&S.dora){ab.appendChild(pill(SYS().label(S.dora).replace('（字牌）',''),true));ykp()}

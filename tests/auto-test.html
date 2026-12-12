@@ -215,44 +215,54 @@ async function run(){
       return[played>=2&&!E('META.inRun')&&first&&cr()-c0===(TI[0].first.cr||0)&&!e.length,`役を${played}回・${first?'勝った':'勝てない'}・+${cr()-c0}クリスタル${e.length?'・エラー：'+errTxt(e):''}`]})}
   await home();
 
-  /* ステラの逆位置・ツキのこいこい（2026-12-12 に決まったルール）。敵の体力を大きくして、とちゅうで倒れないようにしてためす */
-  const fightStart=async k=>{await home();W.CHDG.fight(k,0);if(!await storyClick(20000))throw new Error('はじまりの画面が出ない');
+  /* ステラの逆位置・ツキのこいこい（2026-12-12 に決まったルール）。敵の体力を大きくして、とちゅうで倒れないようにしてためす
+     テーマのもとの能力（向きの入れかえ・月齢）は「はじめの姿」だけなので、この2つは はじめの姿でためす */
+  /* 専用ダンジョンの再挑戦は1日3回まで（キャラごと）。テストでは何回も戦うので、その日の回数を0にもどしてから始める */
+  const fightStart=async k=>{await home();{const o=J('k52_chdg');if(o&&o.a){o.a={};lss('k52_chdg',JSON.stringify(o))}}W.CHDG.fight(k,0);if(!await storyClick(20000))throw new Error('はじまりの画面が出ない');
     if(!await waitFor(()=>{const S=E('S');return S&&S.enemy&&!S.busy&&S.hand&&S.hand.length},15000))throw new Error('バトルが始まらない');E('S.enemy.hp=S.enemy.curhp=99999;S.enemy.shield=0')};
   const idle=()=>waitFor(()=>!E('S.busy'),30000,100);
   const pickYaku=()=>E('(()=>{let b=null;for(const s of combos(S.hand))if(s.length<=5){const e=evaluate(s);if(e&&e.lv>=1&&(!b||e.lv>b.lv))b={s,lv:e.lv}}return b&&b.s})()');
   const selectCards=a=>{const S=E('S');S.sel=[];a.forEach(c=>S.sel.push(c));E('render()')};
   const fightEnd=async()=>{E('S.enemy.curhp=1;S.enemy.hp=Math.max(1,S.enemy.hp)');const tt=Date.now();while(E('META.inRun')&&Date.now()-tt<40000){const o=D().getElementById('overlay'),sb=D().querySelector('#panel .choices button');
       if(sb&&o&&!o.classList.contains('hide')){sb.click();await sleep(300);continue}const S=E('S');if(S&&!S.busy&&S.hand&&S.hand.length){selectCards([S.hand[0]]);D().getElementById('playBtn').click()}await sleep(400)}};
-  await T('ツキ：こいこい → ダメージなしでためる → 勝負で×3 → 敵の番に体力が減ると消える',async()=>{const tb=Date.now();await fightStart('hana');const S=E('S'),out=[];
+  await T('ツキ：こいこい → ダメージなしでためる → 勝負で×3 → 敵の番に体力が減ると消える',async()=>{const tb=Date.now();lss('k52_v_hana','base');await fightStart('hana');const S=E('S'),out=[];
     let y=pickYaku();if(!y)return[false,'役がない'];selectCards(y);E('S.block=9999');const eh=S.enemy.curhp;D().getElementById('koiBtn').click();await idle();
     const a=S.koi===1&&S.enemy.curhp===eh;out.push(`こいこい：${S.koi}回・敵の体力 ${eh}→${S.enemy.curhp}`);
     y=pickYaku();if(!y)return[false,out.join('・')+'・2回目の役がない'];const m1=E('evaluate')(y).mult;S.koi=0;const m0=E('evaluate')(y).mult;S.koi=1;selectCards(y);E('S.block=9999');
     const eh2=S.enemy.curhp;D().getElementById('playBtn').click();await idle();const b=Math.abs(m1/m0-3)<1e-9&&S.koi===0&&S.enemy.curhp<eh2;out.push(`勝負：倍率×${+(m1/m0).toFixed(2)}・ダメージ ${eh2-S.enemy.curhp}・のこり ${S.koi}`);
     y=pickYaku();let c=true;if(y){const e=S.enemy,ai=e.pattern.findIndex(p=>p.t==='atk'||p.t==='multi'||p.t==='pierce');if(ai>=0){e.turn=ai;selectCards(y);E('S.block=0;S.hp=S.maxhp');const h0=S.hp;
       D().getElementById('koiBtn').click();await idle();c=S.koi===0&&S.hp<h0;out.push(`攻撃を受けた：体力 ${h0}→${S.hp}・こいこい ${S.koi}回`)}}
-    await fightEnd();const e=errs(tb);return[a&&b&&c&&!e.length&&!E('META.inRun'),out.join('・')+(e.length?'・エラー：'+errTxt(e):'')]});
-  await T('ステラ：大アルカナの3枚に1枚が逆位置・逆位置の効果・向きの入れかえは1戦闘に1回',async()=>{const tb=Date.now();await fightStart('tarot');const S=E('S');
+    await fightEnd();lsd('k52_v_hana');const e=errs(tb);return[a&&b&&c&&!e.length&&!E('META.inRun'),out.join('・')+(e.length?'・エラー：'+errTxt(e):'')]});
+  await T('ステラ：大アルカナの3枚に1枚が逆位置・逆位置の効果・向きの入れかえは1戦闘に1回',async()=>{const tb=Date.now();lss('k52_v_tarot','base');await fightStart('tarot');const S=E('S');
     const H=S.hand.slice(),Dk=S.deck.slice();let n=0;for(let i=0;i<3000;i++){S.hand=[];S.deck=[{r:7,s:4}];E('draw(1)');if(S.hand[0].rv)n++}S.hand=H;S.deck=Dk;E('render()');const rate=n/3000;
     const ev=E('evaluate'),up=ev([{r:12,s:4}]),rv=ev([{r:12,s:4,rv:1}]);const fx=up.post.selfdmg===5&&!rv.post.selfdmg&&Math.abs(rv.mult/up.mult-.75)<1e-9;/* 吊られた男：正位置 ×2・体力-5／逆位置 ×1.5 */
     const m=S.hand.find(c=>c.s===4);if(!m)return[false,'大アルカナが手札にない'];m.rv=0;selectCards([m]);const pl=()=>D().querySelector('#ability .pill');pl().click();await sleep(150);const f1=m.rv===1&&S.flip===0;pl().click();await sleep(150);const f2=m.rv===1;
     const hp0=S.hp;E('S.block=9999');selectCards([m]);D().getElementById('playBtn').click();await idle();
-    await fightEnd();const e=errs(tb);return[rate>.28&&rate<.39&&fx&&f1&&f2&&!e.length&&!E('META.inRun'),`逆位置 ${(rate*100).toFixed(1)}%・効果 ${fx?'○':'✕'}・入れかえ ${f1?'○':'✕'}・2回目は入れかわらない ${f2?'○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
+    await fightEnd();lsd('k52_v_tarot');const e=errs(tb);return[rate>.28&&rate<.39&&fx&&f1&&f2&&!e.length&&!E('META.inRun'),`逆位置 ${(rate*100).toFixed(1)}%・効果 ${fx?'○':'✕'}・入れかえ ${f1?'○':'✕'}・2回目は入れかわらない ${f2?'○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
   await home();
 
   /* ---------------------------------------------------------------- キャラの選択・仲間の能力（2026-12-12・meta/roster.js） */
   head('キャラの選択・仲間の能力');
-  const C=()=>W.CHR,MAINS={trump:'A2',mahjong:'H22',tarot:'S29',colors:'C4',hana:'T1'};
-  await T('はじめは主役（A2・H22・S29・C4・T1、固有能力あり）。はじめの姿と主役はいつでも使える',async()=>{await home();Object.keys(MAINS).forEach(k=>lsd('k52_v_'+k));lsd('k52_vo');
+  const C=()=>W.CHR,MAINS={trump:'A2',mahjong:'H17',tarot:'S4',colors:'C8',hana:'T5'};
+  await T('はじめは主役（A2・H17・S4・C8・T5、自分の能力）。テーマのもとの能力は はじめの姿だけ。はじめの姿と主役はいつでも使える',async()=>{await home();Object.keys(MAINS).forEach(k=>lsd('k52_v_'+k));lsd('k52_vo');
     const ks=Object.keys(MAINS),cur=ks.map(k=>C().cur(k).id),own=ks.map(k=>C().ownedOf(k).map(c=>c.id).join('+')),n=ks.map(k=>C().list(k).length);
-    const ok=ks.every((k,i)=>cur[i]===MAINS[k]&&C().sig(k)&&own[i]==='base+'+MAINS[k]&&E('ABIL')[k][0]===C().BASE[k].abil[0])&&n.join()==='6,6,5,4,5'&&E('CHARS').tarot.n==='ステラ';
-    return[ok,`えらばれている ${cur.join('・')}・使える ${own.join('・')}・人数 ${n.join('/')}`]});
+    const ok=ks.every((k,i)=>cur[i]===MAINS[k]&&!C().sig(k)&&own[i]==='base+'+MAINS[k]&&E('ABIL')[k][0]===C().byId(MAINS[k]).ab.n)&&n.join()==='6,6,5,4,5'&&E('CHARS').tarot.n==='フール';
+    const bs=ks.map(k=>{lss('k52_v_'+k,'base');const r=C().sig(k)&&E('ABIL')[k][0]===C().BASE[k].abil[0];lsd('k52_v_'+k);return r});
+    const first=ks.every(k=>C().R[k][0].id===MAINS[k]&&C().R[k].filter(c=>c.kind==='main').length===1);
+    return[ok&&bs.every(Boolean)&&first,`えらばれている ${cur.join('・')}・使える ${own.join('・')}・人数 ${n.join('/')}・はじめの姿は固有能力 ${bs.every(Boolean)?'○':'✕'}・主役が先頭 ${first?'○':'✕'}`]});
+  await T('前のセーブ：前の主役（H22・S29・C4・T1）をえらんでいた → 持っていなければ新しい主役にもどる・持っていればそのまま',async()=>{await home();lsd('k52_vo');
+    const old={mahjong:'H22',tarot:'S29',colors:'C4',hana:'T1'},ks=Object.keys(old);ks.forEach(k=>lss('k52_v_'+k,old[k]));
+    const a=ks.map(k=>C().cur(k).id),okA=ks.every((k,i)=>a[i]===MAINS[k]);
+    ks.forEach(k=>C().own(old[k]));const b=ks.map(k=>C().cur(k).id),okB=ks.every((k,i)=>b[i]===old[k]&&!C().sig(k)&&E('ABIL')[k][0]===C().byId(old[k]).ab.n);
+    const g=ks.every(k=>C().byId(old[k]).kind==='gacha'&&C().lockedOf(k).every(c=>c.kind==='gacha'));ks.forEach(k=>lsd('k52_v_'+k));lsd('k52_vo');
+    return[okA&&okB&&g,`持っていない ${a.join('・')}・持っている ${b.join('・')}`]});
   await T('えらぶ：キャラ紹介で押すと すぐ変わる・読みなおしても そのまま・持っていない仲間は えらべない',async()=>{await home();E("META.world='mahjong';META.go('world')");await sleep(500);
     const b=D().querySelector('#m-world .vs-c[data-id=base]');if(!b)return[false,'キャラのえらびが出ない'];b.click();await sleep(300);
     const a1=lsg('k52_v_mahjong')==='base'&&C().cur('mahjong').id==='base'&&!!D().querySelector('#m-world .vs-c.on[data-id=base]')&&D().querySelector('#m-world .m-name').textContent==='ハク';
-    const lock=D().querySelector('#m-world .vs-c.lock'),lt=(lock&&lock.textContent||'').trim();const no=C().set('mahjong','H17');
+    const lock=D().querySelector('#m-world .vs-c.lock'),lt=(lock&&lock.textContent||'').trim();const no=C().set('mahjong','H6');
     await reload();const a2=C().cur('mahjong').id==='base'&&E('CHARS').mahjong.img==='ch_haku'&&C().sig('mahjong');
-    C().own('H17');const yes=C().set('mahjong','H17');const a3=C().cur('mahjong').id==='H17'&&!C().sig('mahjong')&&E('ABIL').mahjong[0]==='剛拳'&&E('CHARS').mahjong.n==='ゴウ';
-    C().set('mahjong','H22');C().own('H17',false);
+    C().own('H6');const yes=C().set('mahjong','H6');const a3=C().cur('mahjong').id==='H6'&&!C().sig('mahjong')&&E('ABIL').mahjong[0]==='祈り牌'&&E('CHARS').mahjong.n==='メイ';
+    C().set('mahjong','H17');C().own('H6',false);
     return[a1&&/専用召喚で出る/.test(lt)&&!no&&a2&&yes&&a3,`押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}・仲間 ${a3?'○':'✕'}`]});
   await T('ホームの「キャラ変更」：押すと えらぶ画面 → えらぶと閉じて変わる',async()=>{await home();const b=D().querySelector('#m-home .m-sl[data-k=trump] .vs-hb');if(!b)return[false,'ボタンがない'];b.click();await sleep(300);
     const m=D().querySelector('.m-modal.vs-pop'),n=m?m.querySelectorAll('.vs-c').length:0;const x=m&&m.querySelector('.vs-c[data-id=base]');x&&x.click();await sleep(400);
@@ -266,23 +276,61 @@ async function run(){
       C().set('trump','base');r.push(m('cast')==='mo_trump_cast'&&E('CHARS').trump.img==='ch_ace');
       return[r.every(Boolean),`絵なし ${r[0]?'○':'✕'}・idleだけ ${r[1]?'○':'✕'}・ポーズとアニメ ${r[2]?'○':'✕'}・はじめの姿 ${r[3]?'○':'✕'}`]}
     finally{['mo_A21_idle','mo_A21_cast','mo_A21_l0','mo_A21_l1'].forEach(k=>delete ab[k]);for(const k in save){const[a,b,c]=save[k];if(a)ab[k]=a;if(b)AI[k]=b;if(c)BG[k]=c}C().set('trump','A2');C().own('A21',false)}});
-  /* 仲間ぜんいんの能力を、本当のバトルの中で呼んでみる（予想ダメージ・能力の表示・攻撃のあと・受けたとき・ターンのはじめ…）。そのあと仲間で1回 攻撃する */
-  const hooks=async k=>{const S=E('S'),out=[];for(const c of C().R[k]){if(c.kind!=='gacha')continue;C().own(c.id);lss('k52_v_'+k,c.id);
+  /* 主役と仲間ぜんいんの能力を、本当のバトルの中で呼んでみる（予想ダメージ・能力の表示・攻撃のあと・受けたとき・ターンのはじめ…）。そのあと仲間で1回 攻撃する */
+  const hooks=async k=>{const S=E('S'),out=[];for(const c of C().R[k]){if(!c.h)continue;if(c.kind==='gacha')C().own(c.id);lss('k52_v_'+k,c.id);
       C().on('start');S.turnNo=(S.turnNo||1)+1;C().on('turn');E('render()');
       for(const s of E('combos')(S.hand.slice(0,5))){const ev=E('evaluate')(s);if(ev)E('finalDamage')(ev,1)}
       const ev=E('evaluate')(S.hand.slice(0,2));C().on('hurt',6,4);C().hurtV(10);C().koiKeep(2);C().glow(S.hand[0]);C().wild(S.hand);
       await C().onA('after',ev,10,S.hand.slice(0,2));await C().onA('koiA',ev);await C().onA('turnA');E('render()');C().on('end');out.push(c.n)}
     return out};
-  for(const k of Object.keys(MAINS))await T(`${E('CHARS')[k].t}の仲間：能力がエラーを出さない・仲間で攻撃できる`,async()=>{const tb=Date.now();await fightStart(k);const names=await hooks(k);
-      const y=pickYaku()||[E('S').hand[0]];selectCards(y);E('S.block=9999');const h0=E('S.enemy.curhp');D().getElementById('playBtn').click();await idle();const hit=E('S.enemy.curhp')<h0;
-      lss('k52_v_'+k,MAINS[k]);await fightEnd();lsd('k52_vo');const e=errs(tb);return[names.length&&hit&&!e.length&&!E('META.inRun'),`${names.join('・')}・攻撃 ${hit?'○':'✕'}${e.length?'・エラー：'+errTxt(e):''}`]});
+  for(const k of Object.keys(MAINS))await T(`${E('CHARS')[k].t}の主役と仲間：能力がエラーを出さない・仲間で攻撃できる`,async()=>{const tb=Date.now();await fightStart(k);const names=await hooks(k);
+      await idle();const y=pickYaku()||[E('S').hand[0]];selectCards(y);E('S.block=9999');const h0=E('S.enemy.curhp');let lo=h0;D().getElementById('playBtn').click();
+      await waitFor(()=>{const v=E('S.enemy&&S.enemy.curhp');if(v<lo)lo=v;return !E('S.busy')},30000,50);const hit=lo<h0||E('S.enemy.curhp')<h0;
+      lss('k52_v_'+k,MAINS[k]);await fightEnd();lsd('k52_vo');const e=errs(tb);return[names.length&&hit&&!e.length&&!E('META.inRun'),`${names.join('・')}・攻撃 ${hit?'○':'✕（敵の体力 '+h0+'→'+lo+'・役 '+y.length+'枚）'}${e.length?'・エラー：'+errTxt(e):''}`]});
   await T('イブキ：鬼気100で「鬼神イブキ」に変身（ダメージ×3・受けるダメージ半分・毎ターン再生8）→ 3ターンでもどる',async()=>{const tb=Date.now();await fightStart('hana');C().own('T23');lss('k52_v_hana','T23');C().on('start');const S=E('S');
     S.oni=100;await C().onA('turnA');const a=S.oniT===3&&S.oni===0&&E('CHARS').hana.n==='鬼神イブキ'&&E('LINES').hana.atk.includes('百鬼夜行だ！');
     const ev=E('evaluate')([S.hand[0]]),fd=E('finalDamage')(ev,1);S.oniT=0;const fd0=E('finalDamage')(ev,1);S.oniT=3;const b=Math.abs(fd.d-fd0.d*3)<=3&&fd.notes.includes('鬼神 ×3');
     const c=C().hurtV(40)===20;S.maxhp=Math.max(S.maxhp,300);S.hp=100;await C().onA('turnA');const d=S.oniT===2&&S.hp===108;await C().onA('turnA');await C().onA('turnA');const f=S.oniT===0&&E('CHARS').hana.n==='イブキ'&&C().hurtV(40)===40;
     S.oni=0;C().on('after',ev,50);C().on('koiA',ev);C().on('hurt',20,0);const g=S.oni===25+15+30;
-    lss('k52_v_hana','T1');C().own('T23',false);await fightEnd();const e=errs(tb);
+    lss('k52_v_hana',MAINS.hana);C().own('T23',false);await fightEnd();const e=errs(tb);
     return[a&&b&&c&&d&&f&&g&&!e.length,`変身 ${a?'○':'✕'}・×3 ${b?'○':'✕'}（${fd0.d}→${fd.d}）・半分 ${c?'○':'✕'}・再生 ${d?'○':'✕'}・もどる ${f?'○':'✕'}・鬼気のたまり方 ${g?'○':'✕'}（${S.oni}）${e.length?'・エラー：'+errTxt(e):''}`]});
+  /* 能力の数字（2026-12-12 主役の決めなおし）：同じ札を、能力のないキャラとくらべる */
+  const evAs=(k,id,cs)=>{if(C().byId(id).kind==='gacha')C().own(id);lss('k52_v_'+k,id);return E('evaluate')(cs)};
+  const near=(a,b)=>Math.abs(a-b)<1e-9;
+  await T('トランプのスート：エース♠（倍率+1・3枚で防御破壊）・ロゼ♣（葉）・ギア♥（歯車）・ドラグ♦（燃焼・防御×1.5・逆鱗）',async()=>{const tb=Date.now();await fightStart('trump');const S=E('S'),out=[];
+    const cs=a=>a.map(([r,s])=>({r,s})),ev=(id,a)=>evAs('trump',id,cs(a));const mh=S.maxhp,hp=S.hp;
+    const f0=ev('A21',[[2,0],[5,0],[7,0],[9,0],[11,0]]),f1=ev('A2',[[2,0],[5,0],[7,0],[9,0],[11,0]]),p0=ev('A21',[[6,0],[6,1]]),p1=ev('A2',[[6,0],[6,1]]);
+    const a=near(f1.mult-f0.mult,5)&&f1.post.breakShield===1&&near(p1.mult-p0.mult,1)&&!p1.post.breakShield;out.push(`エース ${a?'○':'✕'}（♠5枚 倍率+${+(f1.mult-f0.mult).toFixed(2)}）`);
+    lss('k52_v_trump','A15');C().own('A15');C().on('start');await C().onA('after',ev('A15',[[12,3],[12,1]]),10);const l1=S.leaf;
+    const q0=ev('A21',[[3,1]]).mult,q1=ev('A15',[[3,1]]).mult;S.leaf=9;await C().onA('after',ev('A15',[[4,3]]),10);const l2=S.leaf;await C().onA('after',ev('A15',[[13,3]]),10);const l3=S.leaf;C().on('end');
+    const b=l1===2&&near(q1-q0,.8)&&l2===10&&l3===10;out.push(`ロゼ ${b?'○':'✕'}（Q♣で葉${l1}・倍率+${+(q1-q0).toFixed(2)}・上限${l3}）`);
+    lss('k52_v_trump','A22');C().own('A22');C().on('start');C().on('hurt',10,8);const g1=S.gear;await C().onA('after',ev('A22',[[5,1],[5,2]]),10);const g2=S.gear;
+    const c0=ev('A21',[[9,0]]).chips,c1=ev('A22',[[9,0]]).chips;C().on('hurt',100,100);const g3=S.gear;C().on('end');
+    const c=g1===8&&g2===10&&c1-c0===10&&g3===60;out.push(`ギア ${c?'○':'✕'}（受けて${g1}→♥1枚で${g2}・チップ+${c1-c0}・上限${g3}）`);
+    S.hp=S.maxhp;const d0=ev('A21',[[9,2]]),d1=ev('A23',[[9,2]]);S.maxhp=100;S.hp=50;const s0=ev('A21',[[9,0]]),s1=ev('A23',[[9,0]]);S.maxhp=mh;S.hp=hp;
+    const d=d1.post.eburn===1&&!d0.post.eburn&&d1.block===Math.round(d0.block*1.5)&&near(s1.mult-s0.mult,2.5)&&!s1.post.eburn;out.push(`ドラグ ${d?'○':'✕'}（♦ 燃焼${d1.post.eburn}・防御${d0.block}→${d1.block}・体力半分で倍率+${+(s1.mult-s0.mult).toFixed(2)}）`);
+    lss('k52_v_trump',MAINS.trump);lsd('k52_vo');await fightEnd();const e=errs(tb);return[a&&b&&c&&d&&!e.length,out.join('・')+(e.length?'・エラー：'+errTxt(e):'')]});
+  await T('前の主役の能力：ハク（字牌+1・チップ+5・白×1.5）・ステラ（逆位置なし・大アルカナ+1）・クロマ（チェイン1枚+1・チェイン5で回復5）・ツキ（今月+2・光+4）',async()=>{const tb=Date.now(),out=[];const dk=()=>E('SYS().deck()');
+    await fightStart('mahjong');{const D=dk(),wh=D.find(c=>c.s===3&&c.r===5),ea=D.find(c=>c.s===3&&c.r===1),n1=D.find(c=>c.s===0&&c.r===1);
+      const w0=evAs('mahjong','H16',[wh]),w1=evAs('mahjong','H22',[wh]),e0=evAs('mahjong','H16',[ea]),e1=evAs('mahjong','H22',[ea]),m0=evAs('mahjong','H16',[n1]),m1=evAs('mahjong','H22',[n1]);
+      const ok=near(w1.mult,(w0.mult+1)*1.5)&&w1.chips===w0.chips+5&&near(e1.mult-e0.mult,1)&&e1.chips===e0.chips+5&&near(m1.mult,m0.mult)&&m1.chips===m0.chips;out.push(`ハク ${ok?'○':'✕'}（白 倍率${w0.mult}→${w1.mult}・東 ${e0.mult}→${e1.mult}）`);out.ok=ok}
+    lss('k52_v_mahjong',MAINS.mahjong);await fightEnd();
+    await fightStart('tarot');{const S=E('S');C().own('S29');lss('k52_v_tarot','S29');const H=S.hand.slice(),Dk=S.deck.slice();let n=0;for(let i=0;i<600;i++){S.hand=[];S.deck=[{r:7,s:4}];E('draw(1)');if(S.hand[0].rv)n++}S.hand=H;S.deck=Dk;
+      const m=S.hand.find(c=>c.s===4);let fl=true;if(m){m.rv=1;C().on('turn');fl=m.rv===0}
+      const r=[...Array(22).keys()].find(r=>{const g={chip:0,madd:0,xm:1,heal:0,block:0,post:{}};E('SYSTEMS').tarot.fx({r,s:4},g,[{r,s:4}]);return g.xm===1&&g.madd===0});
+      const a0=evAs('tarot','S13',[{r,s:4}]),a1=evAs('tarot','S29',[{r,s:4}]);const ok=n===0&&fl&&near(a1.mult-a0.mult,1);out.push(`ステラ ${ok?'○':'✕'}（600回で逆位置${n}・大アルカナ${r} 倍率+${+(a1.mult-a0.mult).toFixed(2)}）`);out.ok=out.ok&&ok}
+    lss('k52_v_tarot',MAINS.tarot);E('render()');await fightEnd();
+    await fightStart('colors');{const c=(r,s)=>({r,s}),c3=[c(1,0),c(1,1),c(5,1)],c5=[c(1,0),c(1,1),c(5,1),c(5,2),c(7,2)];
+      const a0=evAs('colors','C8',c3),a1=evAs('colors','C4',c3),b0=evAs('colors','C8',c5),b1=evAs('colors','C4',c5);
+      const ok=a1.key==='c3'&&near(a1.mult-a0.mult,3)&&a1.heal===a0.heal&&b1.key==='c5'&&near(b1.mult-b0.mult,5)&&b1.heal===b0.heal+5;out.push(`クロマ ${ok?'○':'✕'}（チェイン3 倍率+${+(a1.mult-a0.mult).toFixed(2)}・チェイン5 +${+(b1.mult-b0.mult).toFixed(2)}・回復+${b1.heal-b0.heal}）`);out.ok=out.ok&&ok}
+    lss('k52_v_colors',MAINS.colors);await fightEnd();
+    await fightStart('hana');{const S=E('S'),D=dk();C().own('T1');lss('k52_v_hana','T1');C().on('start');const st=S.tmon0>=1&&S.tmon0<=12;S.tmon0=3;S.tmonB=S.turnNo-1;
+      const hk=D.find(c=>c.r===3&&c.s===0),kx=D.find(c=>c.r===3&&c.s===3),o4=D.find(c=>c.r===4&&c.s===3),j1=D.find(c=>c.r===1&&c.s===0);
+      const L=evAs('hana','T1',[hk]).mult-evAs('hana','T23',[hk]).mult,K=evAs('hana','T1',[kx]).mult-evAs('hana','T23',[kx]).mult,O=evAs('hana','T1',[o4]).mult-evAs('hana','T23',[o4]).mult;
+      S.turnNo++;const O2=evAs('hana','T1',[o4]).mult-evAs('hana','T23',[o4]).mult,K2=evAs('hana','T1',[kx]).mult-evAs('hana','T23',[kx]).mult;
+      S.tmon0=12;S.tmonB=S.turnNo-2;const J=evAs('hana','T1',[j1]).mult-evAs('hana','T23',[j1]).mult;lss('k52_v_hana','T1');C().on('end');
+      const ok=st&&near(L,4)&&near(K,2)&&near(O,0)&&near(O2,2)&&near(K2,0)&&near(J,4);out.push(`ツキ ${ok?'○':'✕'}（3月 光+${L}・カス+${K}・4月+${O}→次のターン+${O2}・12月の次 1月の光+${J}）`);out.ok=out.ok&&ok}
+    lss('k52_v_hana',MAINS.hana);lsd('k52_vo');await fightEnd();const e=errs(tb);return[out.ok&&!e.length&&!E('META.inRun'),out.join('・')+(e.length?'・エラー：'+errTxt(e):'')]});
   await T('専用召喚：SSRの半分で まだいない仲間が出る（かぶらない・そのテーマだけ）・ぜんぶそろうと出ない',async()=>{await home();const G=W.GACHA;lsd('k52_vo');G.chK='trump';let all=[];
     for(let i=0;i<6&&C().lockedOf('trump').length;i++)all=all.concat(G.pullX('ch',10,{ssr:true}));
     const got=all.filter(x=>x.chr).map(x=>x.chr),ci=all.filter(x=>x.ci).length,after=G.pullX('ch',10,{ssr:true});
