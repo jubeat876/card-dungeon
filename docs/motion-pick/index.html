@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ディメンション・ラビリンス モーション候補えらび（全キャラ）</title>
+<style>
+body{margin:0;background:#120c1c;color:#f3e3b0;font-family:"Yu Gothic","Hiragino Sans",sans-serif}
+h1{font-size:20px;text-align:center;margin:16px 8px 4px}
+p.lead{text-align:center;font-size:14px;color:#c9b27a;margin:0 8px 12px;line-height:1.6}
+.w{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 8px 10px}
+.w a{color:#ffe08a;text-decoration:none;border:1px solid #5a4070;border-radius:9px;padding:2px 10px;font-size:13px}
+section{background:#1e1530;border:2px solid #3a2a50;border-radius:12px;margin:12px auto;padding:10px;max-width:980px}
+section h2{font-size:17px;margin:2px 4px 8px;color:#ffe08a;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+section h2 small{font-size:13px;color:#c9b27a}
+.row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.now{width:120px;text-align:center;font-size:12px;color:#c9b27a}
+.now img{width:120px;display:block;background:#2a1f3d;border-radius:8px}
+.sheet{position:relative;flex:1;min-width:280px}
+.sheet img{width:100%;display:block;border-radius:8px;cursor:zoom-in}
+.sheet .n{position:absolute;font:700 20px/1 sans-serif;color:#fff;background:rgba(80,20,120,.85);border:2px solid #ffe08a;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.sheets{flex:1;min-width:280px;display:flex;flex-direction:column;gap:10px}
+.sheet .an{position:absolute;right:8px;top:8px;background:#ffe08a;color:#3a1a50;font:700 14px/1 sans-serif;padding:4px 10px;border-radius:9px;pointer-events:none}
+section h2 a.og{margin-left:auto;font-size:12px;color:#c9b27a;border:1px solid #5a4070;border-radius:8px;padding:1px 8px;text-decoration:none}
+.miss{padding:40px 0;text-align:center;color:#776;border:1px dashed #4a3a60;border-radius:8px}
+.box{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+.box img{max-width:98vw;max-height:96vh}.box.on{display:flex}
+</style></head><body>
+<h1>モーション候補（1人6ポーズ・ChatGPT）</h1>
+<p class="lead">キャラごとに ChatGPT が6つのポーズをかきました（左上から 1・2・3／下の段 4・5・6）。<br>使いたい番号を「A2 は 1・4・5」のように教えてください。えらんだポーズは、あとで1枚ずつ大きく（解像度高く）かき直してゲームに入れます。2026-12-13：あなたが ChatGPT で直した最新の絵に入れかえました。ポンタとドリップは ChatGPT が一度に何枚も出したので「案1・案2…」と全部ならべています。</p>
+<div class="w" id="nav"></div>
+<div id="list"></div>
+<div class="box" id="box"><img alt=""></div>
+<script>
+const C=[
+ ['trump','トランプ',[['A2','エース（主役）'],['A15','ロゼ'],['A21','ノワール'],['A22','ギア'],['A23','ドラグ']]],
+ ['mahjong','麻雀',[['H17','ゴウ（主役）'],['H22','ハク'],['H6','メイ'],['H16','ランファ'],['H23','リンリン']]],
+ ['tarot','タロット',[['S4','フール（主役）'],['S29','ステラ'],['S23','アストラ'],['S13','ミネル']]],
+ ['colors','カラーズ',[['C8','ドリップ（主役）'],['C19','ニジ'],['C4','クロマ']]],
+ ['hana','花札',[['T5','ミナモ（主役）'],['T1','ツキ'],['T21','ポンタ'],['T23','イブキ'],['T23X','鬼神イブキ（変身）']]],
+];
+// ChatGPT が同時に何枚も出したキャラは、ぜんぶ並べる（案1＝いちばん上の1枚目）
+const ALT={T21:5,C8:1};
+const list=document.getElementById('list'),nav=document.getElementById('nav'),box=document.getElementById('box');
+C.forEach(([w,wn,cs])=>{nav.insertAdjacentHTML('beforeend',`<a href="#w-${w}">${wn}</a>`);
+ cs.forEach(([id,nm],i)=>{const s=document.createElement('section');if(!i)s.id='w-'+w;
+  const na=ALT[id]||0;
+  s.innerHTML=`<h2>${id}　${nm}<small>${wn}</small></h2><div class="row"><div class="sheets"></div></div>`;
+  const ss=s.querySelector('.sheets');
+  for(let a=1;a<=na+1;a++){const sh=document.createElement('div');sh.className='sheet';ss.appendChild(sh);
+   if(na)sh.insertAdjacentHTML('beforeend',`<div class="an">案${a}</div>`);
+   const im=new Image();im.src=(a===1?id+'.jpg':`alt/${id}_${a}.jpg`)+'?'+Date.now();
+   im.onload=()=>{sh.prepend(im);for(let k=0;k<6;k++){const n=document.createElement('div');n.className='n';n.textContent=k+1;n.style.left=`calc(${(k%3)*33.33}% + 6px)`;n.style.top=`calc(${Math.floor(k/3)*50}% + 6px)`;sh.appendChild(n)}};
+   im.onerror=()=>{sh.innerHTML='<div class="miss">（まだかいていない）</div>'};
+   im.onclick=()=>{box.querySelector('img').src=im.src;box.classList.add('on')};}
+  list.appendChild(s)})});
+box.onclick=()=>box.classList.remove('on');
+</script>
+</body></html>
