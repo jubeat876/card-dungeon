@@ -275,7 +275,7 @@ META.r_home=function(){const p=document.getElementById('m-home'),ks=Object.keys(
   const car=p.querySelector('.m-car'),sl=[...car.children],go=p.querySelector('.h-start'),aL=p.querySelector('.m-arw.l'),aR=p.querySelector('.m-arw.r');
   const idx=()=>Math.max(0,Math.min(ks.length-1,Math.round(car.scrollLeft/(car.clientWidth||1))));
   const upd=()=>{const i=idx(),k=ks[i],Lk=this.locked(k);this.homeK=k;if(!Lk)LS.set('k52_fk',k);p.querySelectorAll('.m-dots u').forEach((u,j)=>u.classList.toggle('on',j===i));sl.forEach((x,j)=>x.classList.toggle('on',j===i));
-    go.innerHTML=this.inRun?'つづきから':Lk?`塔の第${this.unlockAt(k)}階で解放`:`開始 <small class="m-cost"><img src="${IMG('ic_stam')}" alt="">1</small>`;go.classList.toggle('buy',Lk&&!this.inRun);aL.style.visibility=i?'':'hidden';aR.style.visibility=i<ks.length-1?'':'hidden'};
+    go.innerHTML=this.inRun?'つづきから':Lk?`¥${(this.CHYEN||440).toLocaleString()} で解放`:`開始 <small class="m-cost"><img src="${IMG('ic_stam')}" alt="">1</small>`;go.classList.toggle('buy',Lk&&!this.inRun);aL.style.visibility=i?'':'hidden';aR.style.visibility=i<ks.length-1?'':'hidden'};
   const to=(i,sm)=>{i=Math.max(0,Math.min(ks.length-1,i));car.scrollTo({left:i*car.clientWidth,behavior:sm?'smooth':'instant'});if(!sm)upd()};
   let tm;car.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(upd,70)},{passive:true});
   aL.onclick=()=>{this.sfx();to(idx()-1,1)};aR.onclick=()=>{this.sfx();to(idx()+1,1)};

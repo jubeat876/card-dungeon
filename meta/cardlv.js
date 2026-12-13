@@ -80,7 +80,9 @@ const CLV=window.CLV={
 
   /* ---------------- 画面：育成 →「札の強化」 ---------------- */
   w:null,sel:{},
-  render(w){this.w=w;css();const k=this.wk||(WK.includes(SYSK)?SYSK:'trump');this.wk=k;const m=this.mat(),cs=this.cards(k);
+  /* 2026-12-13 オーナー「まず解禁しないと見れないように。タッチしても表示されない」→ 主役を解放していない世界は、タブを暗く（鎖）して開けない */
+  lk(x){try{return x!=='trump'&&!!META.locked(x)}catch(e){return false}},
+  render(w){this.w=w;css();let k=this.wk||(WK.includes(SYSK)?SYSK:'trump');if(this.lk(k))k='trump';this.wk=k;const m=this.mat(),cs=this.cards(k);
     let id=this.sel[k];if(!id||!cs.some(c=>this.id(c,k)===id))id=this.sel[k]=this.id(cs[0],k);const c=cs.find(x=>this.id(x,k)===id);
     const r=this.rec(k,id),st=this.state(k,id),co=this.cost(r.l),bc=this.brkCost(k,id),cap=this.cap(k,id);
     const ok=st==='up'?this.canUp(k,id):st==='gate'?this.canBrk(k,id):false;
@@ -88,7 +90,7 @@ const CLV=window.CLV={
       :`<button class="cl-b${ok?'':' no'}" data-a="up"><span>強化</span><small><img src="${this.shPic(k)}" alt="">×${co.sh}　<img src="${PIC('ic_gold','it_coin')}" alt="">${N(co.gold)}</small></button>`;
     const nx=st==='up'?this.bonusAt(r.l+1,r.b):st==='gate'?this.bonusAt(r.l,r.b+1):0;
     const sc=w.querySelector('.cl-grid'),keep=sc?sc.scrollTop:0;
-    w.innerHTML=`<div class="cl-ws">${WK.map(x=>`<button data-w="${x}" class="${x===k?'on':''}" style="--c:${CHARS[x].col}">${CHARS[x].t}</button>`).join('')}</div>
+    w.innerHTML=`<div class="cl-ws">${WK.map(x=>{const L=this.lk(x);return `<button data-w="${x}" class="${x===k?'on':''}${L?' lk':''}" style="--c:${CHARS[x].col}"${L?' aria-disabled="true"':''}>${L&&IMG('ic_chain')?`<img class="cl-chain" src="${IMG('ic_chain')}" alt="">`:''}${CHARS[x].t}</button>`}).join('')}</div>
 <div class="cl-mat"><span><img src="${this.shPic(k)}" alt="">札片 <b>${N(m.sh[k])}</b></span><span><img src="${this.crPic()}" alt="">結晶 <b>${N(m.cr)}</b></span><span><img src="${PIC('ic_gold','it_coin')}" alt=""><b>${N(HUB.gold())}</b></span></div>
 <div class="cl-det"><div class="cl-big"><img src="${this.pic(c,k)}" alt=""></div><div class="cl-inf"><b class="cl-nm">${this.name(c,k)}</b>
 <div class="cl-lv">Lv <b>${r.l}</b> / ${cap}${r.b?`<i>突破${r.b}</i>`:''}</div>
@@ -97,7 +99,7 @@ ${st==='gate'?`<div class="cl-gt">Lv${r.l}で上限。限界突破の結晶で L
 <div class="cl-grid">${cs.map(x=>{const i=this.id(x,k),q=this.rec(k,i),s=this.state(k,i);return `<button class="cl-c${i===id?' on':''}${s==='gate'?' gt':''}${s==='max'?' mx':''}" data-i="${i}"><img src="${this.pic(x,k)}" alt=""><span>Lv${q.l}</span></button>`}).join('')}</div>
 <div class="m-note2 cl-note">強化の札片は ${CHARS[k].t}で戦うと手に入る。限界突破の結晶は 階層の主・ボス・専用ダンジョンで</div>`;
     const g=w.querySelector('.cl-grid');if(g)g.scrollTop=keep;
-    w.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{snd('select');this.wk=b.dataset.w;const g2=w.querySelector('.cl-grid');if(g2)g2.scrollTop=0;this.render(w);const g3=w.querySelector('.cl-grid');if(g3)g3.scrollTop=0});
+    w.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{if(this.lk(b.dataset.w)){snd('deselect');b.classList.remove('rattle');void b.offsetWidth;b.classList.add('rattle');return}snd('select');this.wk=b.dataset.w;const g2=w.querySelector('.cl-grid');if(g2)g2.scrollTop=0;this.render(w);const g3=w.querySelector('.cl-grid');if(g3)g3.scrollTop=0});
     w.querySelectorAll('.cl-c').forEach(b=>b.onclick=()=>{snd('select');this.sel[k]=b.dataset.i;this.render(w)});
     const a=w.querySelector('[data-a]');if(a)a.onclick=()=>{const isB=a.dataset.a==='brk';const done=isB?this.brk(k,id):this.up(k,id);
       if(!done){snd('deselect');HUB.toast(isB?'限界突破の結晶が足りない':this.mat().sh[k]<co.sh?'強化の札片が足りない':'金貨が足りない');return}
@@ -131,10 +133,14 @@ html #meta .cl-mat{display:flex;gap:14px;justify-content:center;align-items:cent
 html #meta .cl-mat span{display:flex;align-items:center;gap:4px}
 html #meta .cl-mat img{width:22px;height:26px;object-fit:contain}
 html #meta .cl-mat b{color:#ffe08a;font-size:16px}
-html #meta .cl-det{display:flex;gap:10px;align-items:center;width:100%;flex:none;box-sizing:border-box;padding:10px 12px;border:solid transparent;border-width:12px;border-image:${u('fr_card')} 22% fill / 12px stretch}
+html #meta .cl-ws button.lk{opacity:.5!important;filter:grayscale(.9) brightness(.8);position:relative}
+html #meta .cl-ws button.lk .cl-chain{position:absolute;right:-2px;top:-6px;width:20px;height:20px;object-fit:contain;filter:drop-shadow(0 1px 2px #000)}
+html #meta .cl-ws button.rattle{animation:clRat .35s}
+@keyframes clRat{20%{translate:-4px 0}40%{translate:4px 0}60%{translate:-3px 0}80%{translate:2px 0}}
+html #meta .cl-det{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;flex:none;box-sizing:border-box;padding:10px 12px;border:solid transparent;border-width:12px;border-image:${u('fr_card')} 22% fill / 12px stretch}
 html #meta .cl-big{flex:none;width:84px}
 html #meta .cl-big img{width:84px;height:auto;display:block;filter:drop-shadow(0 3px 6px #000)}
-html #meta .cl-inf{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}
+html #meta .cl-inf{flex:0 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}
 html #meta .cl-nm{font-size:16px;color:#fff;text-shadow:0 2px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html #meta .cl-lv{font-size:14px;color:#e6d8ff}
 html #meta .cl-lv b{font-size:20px;color:#ffe08a}

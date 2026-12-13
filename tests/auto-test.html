@@ -177,13 +177,14 @@ async function run(){
   await T('クリスタル購入（テスト）：120クリスタルふえて、購入履歴に残る',async()=>{E('META.r_shop()');await sleep(150);const np=pays().length;D().querySelector('#m-shop .s2-crg .m-item[data-id="c1"]').click();await sleep(250);
     const c0=cr();[...mods()].pop().querySelector('.m-buy').click();await sleep(200);const p=pays(),l=p[p.length-1];await sleep(900);closeMods();
     return[cr()-c0===120&&p.length===np+1&&l.id==='c1'&&l.yen===120&&l.srv===TS,`+${cr()-c0}・履歴「${l&&l.n}」¥${l&&l.yen}`]});
-  await T('主役は「道化師の塔」で解放（5・10・15・20階）・¥1,100 の売り物はない・前に買った解放はそのまま',async()=>{const ks=['mahjong','tarot','colors','hana'];ks.forEach(k=>lsd('k52_ch_'+k));const tw0=lsg('k52_tower');
-    E('META.r_shop()');await sleep(150);const noPay=!D().querySelector('#m-shop [data-pay^="ch_"]'),btn=D().querySelectorAll('#m-shop [data-lk]').length;
+  await T('主役は1人 ¥440 で買える（テスト購入で使える・履歴に残る）・「道化師の塔」でも解放（5・10・15・20階）・前に買った解放はそのまま',async()=>{const ks=['mahjong','tarot','colors','hana'];ks.forEach(k=>lsd('k52_ch_'+k));const tw0=lsg('k52_tower');lss('k52_tower',JSON.stringify({best:0,v:3,t:Date.now()}));
+    E('META.r_shop()');await sleep(150);const bs=[...D().querySelectorAll('#m-shop [data-lk]')],btn=bs.length,yen=bs.every(b=>/¥440/.test(b.textContent));
+    const np=pays().length;bs[0].click();await sleep(300);const m=[...mods()].pop(),pr=(m&&m.querySelector('.m-p')||{}).textContent||'';m&&m.querySelector('.m-buy').click();await sleep(1200);const p=pays(),l=p[p.length-1],bought=!E("META.locked('mahjong')")&&p.length===np+1&&l.id==='ch_mahjong'&&l.yen===440;closeMods();lsd('k52_ch_mahjong');
     const at=b=>{lss('k52_tower',JSON.stringify({best:b,v:3,t:Date.now()}));return ks.map(k=>E(`META.locked('${k}')`)?'✕':'○').join('')};
     const r=[at(0),at(4),at(5),at(10),at(15),at(20)];lss('k52_tower',JSON.stringify({best:0,v:3,t:Date.now()}));lss('k52_ch_tarot','1');const keep=!E("META.locked('tarot')");
     const pm=!!D().querySelector('#m-shop [data-pay="pass_m"]')&&!!D().querySelector('#m-shop [data-pay="pass_y"]');
     if(tw0===null)lsd('k52_tower');else lss('k52_tower',tw0);ks.forEach(k=>lss('k52_ch_'+k,'1'));
-    return[noPay&&btn===4&&r.join()==='✕✕✕✕,✕✕✕✕,○✕✕✕,○○✕✕,○○○✕,○○○○'&&keep&&pm,`¥1,100 ${noPay?'なし':'ある'}・塔ボタン ${btn}・解放（0/4/5/10/15/20階）${r.join(' ')}・前に買った分 ${keep?'○':'✕'}・パス売り場 ${pm?'○':'✕'}`]});
+    return[btn===4&&yen&&pr==='¥440'&&bought&&r.join()==='✕✕✕✕,✕✕✕✕,○✕✕✕,○○✕✕,○○○✕,○○○○'&&keep&&pm,`¥440ボタン ${btn}（${yen?'○':'✕'}）・買う画面 ${pr}・買って使える ${bought?'○':'✕'}・解放（0/4/5/10/15/20階）${r.join(' ')}・前に買った分 ${keep?'○':'✕'}・パス売り場 ${pm?'○':'✕'}`]});
   await T('月間パス（テスト購入）：💎300 すぐ・広告なし・毎日💎100 は1日1回だけ・のこり30日',async()=>{const P=W.PASS,p0=lsg('k52_pass'),c0=cr();lsd('k52_pass');
     const before=!P.on()&&!E('NOADS()');P.buy('m');await sleep(300);const c1=cr();const left=P.left('m');P.daily(true);const c2=cr();
     const st=J('k52_pass')||{};st.d='2000-01-01';lss('k52_pass',JSON.stringify(st));P.daily(true);const c3=cr();P.daily(true);const c4=cr();closeMods();

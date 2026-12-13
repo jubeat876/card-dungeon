@@ -2617,11 +2617,16 @@ const META={
    p_rank(){const best=+(LS.get('k52_best')||0),dl=+(LS.get('k52_dlv')||1),ach=(()=>{try{return achv().all}catch(e){return 0}})();
      this.pop(`<div class="m-t">ランキング</div><img class="m-big s" src="${this.img('ic_rank')}"><div class="m-list"><div class="m-row2"><div class="m-qn">最深到達</div><b class="m-v">${best?`第${best}階層`:'―'}</b></div><div class="m-row2"><div class="m-qn">解放レベル</div><b class="m-v">Lv${dl}</b></div><div class="m-row2"><div class="m-qn">ゲーム達成率</div><b class="m-v">${ach}%</b></div></div><div class="m-note2">みんなとのランキングは準備中</div>`)},
    /* ---- growth fund: buy once, rewards by deepest floor */
-   FUND:{yen:980,steps:[[3,100],[6,200],[10,300],[15,500]]},
-   p_fund(){const own=LS.get('k52_fund')==='1',best=+(LS.get('k52_best')||0);let got=[];try{got=JSON.parse(LS.get('k52_fundgot')||'[]')}catch(e){}
-     this.pop(`<div class="m-t">育成ファンド</div><div class="m-note2">購入すると、深く潜るほどクリスタルがもらえる</div><div class="m-list">${this.FUND.steps.map(([f,c])=>{const ok=own&&best>=f&&!got.includes(f);return `<div class="m-row2${got.includes(f)?' off':''}"><div class="m-qn">第${f}階層に到達</div><button class="m-buy s" data-f="${f}"${ok?'':' disabled'}><img src="${this.img('cr_1')}">${c}${got.includes(f)?' ✓':''}</button></div>`}).join('')}</div>${own?'':`<button class="m-buy" data-a="buy">¥${this.FUND.yen.toLocaleString()} で購入</button><div class="m-note">テスト中：実際の支払いはありません</div>`}`,
+   /* 2026-12-13 オーナー「ファンドちょっとしょぼい」→ 4段（合計1,100）から 8段（合計5,000）に。冒険Lv1の階層 ＋ 冒険Lv2〜5のクリア。
+      もらった印（k52_fundgot）は 前のまま数字：Lv1 は階層の数（3・6・10・15）、Lv2から先は L*100+階層（215 など） */
+   FUND:{yen:980,steps:[[1,3,100],[1,6,200],[1,10,300],[1,15,500],[2,15,600],[3,15,800],[4,15,1000],[5,15,1500]]},
+   fundId(L,f){return L===1?f:L*100+f},
+   fundReached(L,f){let B={};try{B=HUB.bestLv()||{}}catch(e){}return(+B[L]||0)>=f||(L===1&&+(LS.get('k52_best')||0)>=f)},
+   p_fund(){const own=LS.get('k52_fund')==='1';let got=[];try{got=JSON.parse(LS.get('k52_fundgot')||'[]')}catch(e){}const tot=this.FUND.steps.reduce((a,s)=>a+s[2],0),
+       gotN=this.FUND.steps.filter(([L,f])=>got.includes(this.fundId(L,f))).reduce((a,s)=>a+s[2],0);
+     this.pop(`<div class="m-t">育成ファンド</div><div class="fd-hero"${this.img('bn_gold')?` style="background-image:url(${this.img('bn_gold')})"`:''}><span class="fd-tot"><small>もらえる合計</small><b><img src="${this.img('cr_1')}" alt="">${tot.toLocaleString()}</b></span>${own?`<span class="fd-got">受け取りずみ ${gotN.toLocaleString()} / ${tot.toLocaleString()}</span>`:'<span class="fd-rib">おトク</span>'}</div><div class="m-note2">購入すると、冒険で深く潜るほどクリスタルがもらえる</div><div class="m-list fd-list">${this.FUND.steps.map(([L,f,c])=>{const id=this.fundId(L,f),g=got.includes(id),rc=this.fundReached(L,f),ok=own&&rc&&!g;return `<div class="m-row2${g?' off':''}${rc?' rc':''}"><div class="m-qn">${L===1?`第${f}階層に到達`:`冒険Lv${L}をクリア`}<small>${L===1?'冒険Lv1':`第${f}階層まで`}</small></div><button class="m-buy s" data-f="${id}"${ok?'':' disabled'}><img src="${this.img('cr_1')}">${c.toLocaleString()}${g?' ✓':''}</button></div>`}).join('')}</div>${own?'':`<button class="m-buy" data-a="buy">¥${this.FUND.yen.toLocaleString()} で購入</button><div class="m-note">テスト中：実際の支払いはありません</div>`}`,
      d=>{const b=d.querySelector('[data-a=buy]');if(b)b.onclick=()=>{LS.set('k52_fund','1');this.sfx();d.remove();this.p_fund()};
-       d.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{const f=+x.dataset.f,c=this.FUND.steps.find(s=>s[0]===f)[1];let g=[];try{g=JSON.parse(LS.get('k52_fundgot')||'[]')}catch(e){}if(g.includes(f))return;g.push(f);LS.set('k52_fundgot',JSON.stringify(g));this.addCr(c);this.sfx();d.remove();this.p_fund();this.top()})})},
+       d.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{const id=+x.dataset.f,s=this.FUND.steps.find(([L,f])=>this.fundId(L,f)===id);if(!s||!this.fundReached(s[0],s[1]))return;let g=[];try{g=JSON.parse(LS.get('k52_fundgot')||'[]')}catch(e){}if(g.includes(id))return;g.push(id);LS.set('k52_fundgot',JSON.stringify(g));this.addCr(s[2]);this.sfx();d.remove();this.p_fund();this.top()})})},
    /* ---- monthly event (December: 冬の札まつり) */
    evGet(){let o;try{o=JSON.parse(LS.get('k52_ev')||'null')}catch(e){}const id=new Date().getFullYear()+'-'+(new Date().getMonth()+1);if(!o||o.id!==id)o={id,adv:0,got:0};return o},
    isDec(){return new Date().getMonth()===11},
@@ -2982,6 +2987,8 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 <script src="meta/frames.js"></script>
 <!-- 2026-12-13：スマホのアプリ（入れるボタン・自動で新しい版） -->
 <script src="meta/app.js"></script>
+<!-- 2026-12-13 午後：スマホで見た直し（長押しで止まる・枠・主役¥440・スタミナと金貨の回復・ファンド） -->
+<script src="meta/ui3.js"></script>
 <!-- 2026-12-13：オーナーのテスト用（?owner=1 のときだけ動く） -->
 <script src="meta/owner.js"></script>
 <!-- 2026-12-13：2倍速（敵の枠の右上のボタン） -->

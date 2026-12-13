@@ -45,10 +45,11 @@ function secPass(){const P=window.PASS;if(!P)return '';
   return ['m','y'].map(k=>{const T=P.T[k],it=META.PAY.find(x=>x.id==='pass_'+k);if(!it)return '';const n=P.left(k);
     return `<div class="s2-crown${n?' own':''}" data-pay="pass_${k}"><div class="s2-cin"><img src="${PIC(it.ic,'ic_noads')}" alt=""><div class="s2-ct"><b>${T.n}<em>${T.days}日</em></b><small>広告なし・毎日💎${T.day}・買ってすぐ💎${N(T.now)}${n?`<br><u>のこり${n}日（買い足すとのびる）</u>`:''}</small></div>${btn('gold','',n?'のばす':'','¥'+Math.round(T.yen).toLocaleString())}</div></div>`}).join('')}
 
-/* ---- キャラクター：主役は道化師の塔で解放（買えない。押すと解放のしかた） ---- */
-function secChars(){const ks=Object.keys(CHARS).filter(k=>k!=='trump');
+/* ---- キャラクター：2026-12-13 オーナー「ショップに並んでいるんだから お金で買う（課金）。1体440円」→ 金のボタン ¥440（押すと買う画面）。
+   「道化師の塔」を5階のぼるごとに1人ずつ無料でも使えるようになるのは そのまま（下に小さく書く） ---- */
+function secChars(){const ks=Object.keys(CHARS).filter(k=>k!=='trump'),Y=META.CHYEN||440;
   return head('キャラクター','ch')+`<div class="s2-chars">${ks.map(k=>{const C=CHARS[k],own=!META.locked(k);
-    return `<div class="s2-card s2-chc${own?' own':''}" data-lk="${k}" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'blue','','',own?'解放ずみ':`塔の第${META.unlockAt(k)}階`,own)}</div>`}).join('')}</div><div class="s2-note">主役は「道化師の塔」を5階のぼるごとに1人ずつ使えるようになる</div>`}
+    return `<div class="s2-card s2-chc${own?' own':''}" data-lk="${k}" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'gold','','',own?'解放ずみ':'¥'+Y.toLocaleString(),own)}</div>`}).join('')}</div><div class="s2-note">主役は1人 ¥${Y.toLocaleString()}。「道化師の塔」を5階のぼるごとに1人ずつ無料でも使えるようになる</div>`}
 
 /* ---- 2026-12-13 夜 専用召喚：この世界のキャラ（主役・仲間）の★ランクとピース。タップで CHR.getPop（いない仲間は ¥3,600・いるキャラは ★を上げる） ----
    前の「ピース50こで交換」はやめた（かぶり → ピース → ★ランク：meta/roster.js） */
@@ -98,7 +99,7 @@ META.r_shop=function(){artCSS();const p=document.getElementById('m-shop');if(!p)
 META.r_gacha=function(){HUB.stab='gacha';if(this.tab==='shop')this.r_shop()};
 function bind(p){
   p.querySelectorAll('[data-pay]').forEach(d=>d.onclick=()=>{const it=META.PAY.find(x=>x.id===d.dataset.pay);if(!it||(it.own&&it.own()))return;META.sfx();META.confirm(it)});
-  p.querySelectorAll('[data-lk]').forEach(d=>d.onclick=()=>{const k=d.dataset.lk;if(!META.locked(k))return;META.sfx();META.lockPop(k)});
+  p.querySelectorAll('[data-lk]').forEach(d=>d.onclick=()=>{const k=d.dataset.lk;if(!META.locked(k))return;META.sfx();if(META.buyChar)META.buyChar(k);else META.lockPop(k)});
   p.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=+b.dataset.n,id=b.dataset.g;if(!G.pay(n))return;META.sfx();G.tab=id;G.run(id,n)});
   p.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{META.sfx();G.tab=b.dataset.v;G.video(b.dataset.v)});
   p.querySelectorAll('[data-ssr]').forEach(b=>b.onclick=()=>{const o=G.st();if(o.ssr<1)return;o.ssr--;G.save(o);META.sfx();G.tab=b.dataset.ssr;G.run(b.dataset.ssr,1,{ssr:1})});
