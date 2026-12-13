@@ -101,7 +101,9 @@ ${st==='gate'?`<div class="cl-gt">Lv${r.l}で上限。限界突破の結晶で L
     w.querySelectorAll('.cl-c').forEach(b=>b.onclick=()=>{snd('select');this.sel[k]=b.dataset.i;this.render(w)});
     const a=w.querySelector('[data-a]');if(a)a.onclick=()=>{const isB=a.dataset.a==='brk';const done=isB?this.brk(k,id):this.up(k,id);
       if(!done){snd('deselect');HUB.toast(isB?'限界突破の結晶が足りない':this.mat().sh[k]<co.sh?'強化の札片が足りない':'金貨が足りない');return}
-      snd('upgrade');this.render(w);try{META.top()}catch(e){}fx('levelup',w.querySelector('.cl-big'),{size:150})}}
+      snd('upgrade');this.render(w);try{META.top()}catch(e){}fx('levelup',w.querySelector('.cl-big'),{size:150});
+      /* 2026-12-13 夜：限界突破も解禁ボーナス（window.UNLK：meta/roster.js） */
+      if(isB&&window.UNLK)try{HUB.toast('限界突破！ 解禁ボーナス：'+UNLK.txt('brk')+'（ずっと・全キャラ）');UNLK.check(['brk'])}catch(e){}}}
 };
 
 /* ---------------- 戦闘に勝ったときのドロップ ---------------- */

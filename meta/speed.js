@@ -33,7 +33,7 @@ const SPD=window.SPD={YEN:370,AD:5,
     d.querySelector('[data-a=buy]').onclick=()=>{LS.set('k52_spd2','1');LS.set('k52_spdx','2');try{if(window.PAY&&PAY.add)PAY.add({id:'spd2',n:'2倍速パック',yen:this.YEN})}catch(e){}try{SFX.upgrade?SFX.upgrade():snd('upgrade')}catch(e){}close();this.btn();this.apply()}},
   ad(){if(window.NOADS&&NOADS()){this.got();return}let left=this.AD;const pics=['ev_banner','gacha_banner','bn_tower','home_bg'].map(IMG).filter(Boolean);
     const d=document.createElement('div');d.className='m-modal spd-pop';
-    d.innerHTML=`<div class="m-box"><div class="m-t">動画</div><div class="gv-scr">${pics.map((s,i)=>`<img src="${s}" style="animation-delay:${i*1.1}s" alt="">`).join('')}<b class="gv-cd">${left}</b><span class="gv-lb">PR</span></div><div class="m-note2">本番では、ここで広告の動画が流れます（いまはテスト）</div><button class="m-buy" disabled>あと${left}秒</button></div>`;
+    d.innerHTML=`<div class="m-box fr"><div class="m-t">動画</div><div class="gv-scr">${pics.map((s,i)=>`<img src="${s}" style="animation-delay:${i*1.1}s" alt="">`).join('')}<b class="gv-cd">${left}</b><span class="gv-lb">PR</span></div><div class="m-note2">本番では、ここで広告の動画が流れます（いまはテスト）</div><button class="m-buy" disabled>あと${left}秒</button></div>`;
     document.body.appendChild(d);const b=d.querySelector('.m-buy'),cd=d.querySelector('.gv-cd');
     const tm=setInterval(()=>{left--;if(!d.isConnected){clearInterval(tm);return}if(left>0){cd.textContent=left;b.textContent=`あと${left}秒`;return}clearInterval(tm);cd.textContent='✓';b.disabled=false;b.textContent='受け取って2倍速に'},1000/(this.x()||1));
     b.onclick=()=>{if(b.disabled)return;d.remove();this.got()}},

@@ -303,7 +303,7 @@ async function run(){
     const lock=D().querySelector('#m-world .vs-c.lock'),lt=(lock&&lock.textContent||'').trim();const no=!!lock&&C().set('mahjong',lock.dataset.id);
     await reload();const a2=C().cur('mahjong').id==='H6'&&!C().sig('mahjong')&&E('ABIL').mahjong[0]==='祈り牌'&&E('CHARS').mahjong.n==='メイ';
     C().set('mahjong','H17');C().own('H6',false);
-    return[nb&&a1&&/専用召喚で出る|ピース \d+\/50/.test(lt)&&!no&&a2,/* 2026-12-13 まだいない仲間は「ピース ○/50」 */`はじめの姿・主役/仲間の字 ${nb?'なし○':'ある✕'}・押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}`]});
+    return[nb&&a1&&/専用召喚/.test(lt)&&!no&&a2,/* 2026-12-13 夜：50ピース交換はなくなった→まだいない仲間は「○○専用召喚・¥3,600」 */`はじめの姿・主役/仲間の字 ${nb?'なし○':'ある✕'}・押してすぐ ${a1?'○':'✕'}・ロック「${lt.slice(0,16)}」・持っていない仲間 ${no?'えらべた':'えらべない'}・読みなおし ${a2?'○':'✕'}`]});
   await T('ホームの「キャラ変更」：押すと えらぶ画面 → えらぶと閉じて変わる',async()=>{await home();C().own('A15');const b=D().querySelector('#m-home .m-sl[data-k=trump] .vs-hb');if(!b)return[false,'ボタンがない'];b.click();await sleep(300);
     const m=D().querySelector('.m-modal.vs-pop'),n=m?m.querySelectorAll('.vs-c').length:0,nb=!!m&&!m.querySelector('.vs-c[data-id=base]');const x=m&&m.querySelector('.vs-c[data-id=A15]');x&&x.click();await sleep(400);
     const ok=C().cur('trump').id==='A15'&&!D().querySelector('.m-modal.vs-pop')&&E('CHARS').trump.n===C().byId('A15').n;C().set('trump','A2');C().own('A15',false);closeMods();return[n===5&&nb&&ok,`キャラ ${n}人（はじめの姿 ${nb?'なし':'あり'}）・えらんで閉じる ${ok?'○':'✕'}`]});
@@ -371,12 +371,15 @@ async function run(){
       S.tmon0=12;S.tmonB=S.turnNo-2;const J=evAs('hana','T1',[j1]).mult-evAs('hana','T23',[j1]).mult;lss('k52_v_hana','T1');C().on('end');
       const ok=st&&near(L,4)&&near(K,2)&&near(O,0)&&near(O2,2)&&near(K2,0)&&near(J,4);out.push(`ツキ ${ok?'○':'✕'}（3月 光+${L}・カス+${K}・4月+${O}→次のターン+${O2}・12月の次 1月の光+${J}）`);out.ok=out.ok&&ok}
     lss('k52_v_hana',MAINS.hana);lsd('k52_vo');await fightEnd();const e=errs(tb);return[out.ok&&!e.length&&!E('META.inRun'),out.join('・')+(e.length?'・エラー：'+errTxt(e):'')]});
-  await T('専用召喚：SSRの半分で まだいない仲間が出る（かぶらない・そのテーマだけ）・ぜんぶそろうと出ない',async()=>{await home();const G=W.GACHA;lsd('k52_vo');G.chK='trump';let all=[];
-    for(let i=0;i<6&&C().lockedOf('trump').length;i++)all=all.concat(G.pullX('ch',10,{ssr:true}));
-    const got=all.filter(x=>x.chr).map(x=>x.chr),ci=all.filter(x=>x.ci).length,after=G.pullX('ch',10,{ssr:true});
+  /* 2026-12-13 夜：SSRの半分は この世界のキャラ（主役・仲間の5人）。いない仲間は仲間に（かぶらない）、いるキャラは かぶり → ピース×DUP */
+  await T('専用召喚：SSRの半分で この世界のキャラが出る（新しい仲間はかぶらない・そのテーマだけ）・持っているキャラはピース×10',async()=>{await home();const G=W.GACHA;lsd('k52_vo');lsd('k52_vpc');G.chK='trump';let all=[];
+    try{for(let i=0;i<8&&C().lockedOf('trump').length;i++)all=all.concat(G.pullX('ch',10,{ssr:true}));
+    const got=all.filter(x=>x.chr).map(x=>x.chr),ci=all.filter(x=>x.ci).length,p0=Object.values(C().pcAll()).reduce((t,v)=>t+v,0),after=G.pullX('ch',20,{ssr:true}),ps=after.filter(x=>x.pc);
+    const pa=Object.values(C().pcAll()).reduce((t,v)=>t+v,0),pcOk=ps.length>0&&ps.every(x=>x.n===C().DUP&&C().byId(x.pc).k==='trump'&&C().isOwned(C().byId(x.pc)))&&pa-p0===ps.length*C().DUP;
     G.resPop(all.slice(0,10));await sleep(300);const m=[...mods()].pop(),nc=m?m.querySelectorAll('.g-card.chr').length:0,nt=!!(m&&/新しい仲間/.test(m.innerText));closeMods();
-    const ok=got.length===4&&new Set(got).size===4&&got.every(id=>C().byId(id).k==='trump')&&C().lockedOf('trump').length===0&&!after.some(x=>x.chr)&&ci>0&&nc===all.slice(0,10).filter(x=>x.chr).length&&(nc===0||nt)&&/新しい仲間/.test(G.T.find(t=>t.id==='ch').sub);
-    lsd('k52_vo');return[ok,`仲間 ${got.join('・')}（${all.length}回中）・専用の札の力 ${ci}・そろったあと ${after.filter(x=>x.chr).length}人・結果画面 ${nc}人`]});
+    const ok=got.length===4&&new Set(got).size===4&&got.every(id=>C().byId(id).k==='trump'&&C().byId(id).kind==='gacha')&&C().lockedOf('trump').length===0&&!after.some(x=>x.chr)&&pcOk&&ci>0&&nc===all.slice(0,10).filter(x=>x.chr).length&&(nc===0||nt)&&/ピース/.test(G.T.find(t=>t.id==='ch').sub);
+    return[ok,`仲間 ${got.join('・')}（${all.length}回中）・専用の札の力 ${ci}・そろったあと 仲間${after.filter(x=>x.chr).length}人／ピース${ps.length}回 ${pcOk?'○':'✕'}・結果画面 ${nc}人`]}
+    finally{lsd('k52_vo');lsd('k52_vpc');G.chK=null}});
   await home();
 
   /* ---------------------------------------------------------------- 運営設定 */
@@ -436,16 +439,50 @@ async function run(){
       const fs=m?Math.min(...[...m.querySelectorAll('.gi-nm b,.gi-nm small,.gi-it em,.gi-n')].map(e=>parseFloat(W.getComputedStyle(e).fontSize))):0;closeMods();
       const o=!!b&&Math.abs(sm-100)<1e-6&&im&&n===rs.length&&ni>=n&&fs>=13;ok=ok&&o;out.push(`${id} ${rs.length}こ・合計${sm.toFixed(3)}%・絵${ni}・字${fs}px ${o?'○':'✕'}`)}
     return[ok,out.join('　')]});
-  await T('仲間のピース：専用召喚で出る・50こで交換・¥3,600でも買える・仲間が出た職業は塔を待たずに使える',async()=>{await home();const Ch=W.CHR,M=E('META'),G=W.GACHA,tb0=M.twBest;
-    try{M.twBest=()=>0;lsd('k52_vo');lsd('k52_vpc');['mahjong','tarot','colors'].forEach(k=>lsd('k52_ch_'+k));
-      const lk0=M.locked('mahjong'),c=Ch.lockedOf('mahjong')[0];Ch.addPc(c.id,Ch.PCN-1);const r1=Ch.exch(c.id);Ch.addPc(c.id,1);const r2=Ch.exch(c.id);
-      const ex=!!(lk0&&!r1&&r2&&Ch.isOwned(c)&&Ch.pc(c.id)===0&&!M.locked('mahjong'));
-      G.chK='tarot';const pa=()=>Object.values(Ch.pcAll()).reduce((t,v)=>t+v,0),p0=pa(),o=G.pullX('ch',20),ps=o.filter(x=>x.pc),got=ps.reduce((t,x)=>t+x.n,0);
-      const pcOk=ps.length>0&&pa()-p0===got&&ps.every(x=>Ch.byId(x.pc).k==='tarot'&&x.n===G.PCQ[x.r]);
-      const b=Ch.lockedOf('colors')[0];const lk1=M.locked('colors');Ch.buy(b.id);await sleep(150);const m=[...mods()].pop(),yen=m&&/3,600/.test(m.innerText);m&&m.querySelector('.m-buy').click();await sleep(300);
-      const by=!!(lk1&&yen&&Ch.isOwned(b)&&!M.locked('colors'));closeMods();
-      return[ex&&pcOk&&by,`交換 ${ex?'○':'✕'}（${c.n}・麻雀 ${lk0?'未解放':'?'}→${M.locked('mahjong')?'未解放':'使える'}）・20回でピース ${ps.length}回 ${got}こ ${pcOk?'○':'✕'}・¥3,600で${b.n} ${by?'○':'✕'}`]}
-    finally{M.twBest=tb0;lsd('k52_vo');lsd('k52_vpc');G.chK=null;closeMods()}});
+  /* 2026-12-13 夜：前の「ピース50こで仲間にする」はやめた。かぶりのピースで★1→★5、★はそのキャラで戦うときだけ効く。¥3,600 はそのまま（ChatGPT の金のボタン） */
+  await T('★ランク：かぶりのピースで★1→★5・★はそのキャラだけ強くなる・「ピース50こで仲間に」はない・¥3,600でも買える（金のボタンの絵）・仲間が出た職業は塔を待たずに使える',async()=>{await home();const Ch=W.CHR,M=E('META'),H=W.HUB,tb0=M.twBest;
+    try{M.twBest=()=>0;['k52_vo','k52_vpc','k52_vrk','k52_v_mahjong','k52_v_colors'].forEach(lsd);['mahjong','tarot','colors'].forEach(k=>lsd('k52_ch_'+k));
+      const c=Ch.lockedOf('mahjong')[0],lk0=M.locked('mahjong'),r0=Ch.rank(c.id)===0&&!Ch.canRank(c.id)&&!('exch' in Ch)&&!('PCN' in Ch);
+      Ch.own(c.id);const lk1=M.locked('mahjong');Ch.set('mahjong',c.id);const s1=H.stats('mahjong');
+      Ch.addPc(c.id,Ch.RKC[1]-1);const no=!Ch.rankUp(c.id);Ch.addPc(c.id,1);const up2=Ch.rankUp(c.id)===2&&Ch.pc(c.id)===0;
+      Ch.addPc(c.id,Ch.RKC.reduce((t,v)=>t+v,0));while(Ch.rankUp(c.id));const r5=Ch.rank(c.id)===5&&!Ch.canRank(c.id)&&Ch.pc(c.id)===Ch.RKC[1];
+      const s5=H.stats('mahjong'),B=Ch.RKB[5],st=(s5.hp||0)-(s1.hp||0)===B.hp&&Math.abs((s5.atk||0)-(s1.atk||0)-B.atk)<1e-6;
+      Ch.set('mahjong',Ch.MAIN.mahjong);const sM=H.stats('mahjong'),only=(sM.hp||0)===(s1.hp||0);
+      Ch.getPop(c.id);await sleep(150);let m=[...mods()].pop();const p5=!!(m&&/★★★★★/.test(m.innerText)&&!/ピース\s*\d+\s*こで仲間/.test(m.innerText)&&!m.querySelector('[data-a=ex]'));closeMods();
+      const b=Ch.lockedOf('colors')[0],lk2=M.locked('colors');Ch.getPop(b.id);await sleep(150);m=[...mods()].pop();const yb=m&&m.querySelector('[data-a=yen]');
+      const gold=!!(yb&&/url\(/.test(W.getComputedStyle(yb).borderImageSource)),noEx=!!(m&&!/ピース\s*\d+\s*こで/.test(m.innerText));yb&&yb.click();await sleep(250);
+      m=[...mods()].pop();const yen=!!(m&&/3,600/.test(m.innerText));m&&m.querySelector('.m-buy').click();await sleep(300);const by=!!(lk2&&yen&&Ch.isOwned(b)&&!M.locked('colors'));closeMods();
+      const ok=r0&&lk0&&!lk1&&no&&up2&&r5&&st&&only&&p5&&gold&&noEx&&by;
+      return[ok,`${c.n} 未入手★0 ${r0?'○':'✕'}・麻雀 ${lk0?'未解放':'?'}→${lk1?'未解放':'使える'}・★2 ${no&&up2?'○':'✕'}・★5 ${r5?'○':'✕'}（HP+${(s5.hp||0)-(s1.hp||0)}・攻撃+${Math.round(((s5.atk||0)-(s1.atk||0))*10)/10}% ${st?'○':'✕'}・主役には効かない ${only?'○':'✕'}）・画面 ${p5?'○':'✕'}・¥3,600 金のボタン ${gold?'○':'✕'}・交換なし ${noEx?'○':'✕'}・${b.n} ${by?'○':'✕'}`]}
+    finally{M.twBest=tb0;['k52_vo','k52_vpc','k52_vrk','k52_v_mahjong','k52_v_colors'].forEach(lsd);closeMods()}});
+  /* 2026-12-13 夜：解禁ボーナス（window.UNLK：meta/roster.js）。解禁するたびに全キャラの 最大HP・攻撃 が上がる */
+  await T('解禁ボーナス：仲間・世界・着せ替え・ダンジョンLv・限界突破で 最大HP・攻撃が上がる（戦力・戦闘にも入る）・育成に「解禁」・ふえたら知らせる',async()=>{await home();const U=W.UNLK,H=W.HUB,Ch=W.CHR,M=E('META'),ks=['k52_vo','k52_tower','k52_dlv','k52_clv','k52_unlk','k52_lgd','k52_v_trump'],keep=ks.map(k=>[k,lsg(k)]);
+    try{['k52_vo','k52_dlv','k52_clv','k52_unlk','k52_v_trump'].forEach(lsd);['mahjong','tarot','colors','hana'].forEach(k=>lsd('k52_ch_'+k));lss('k52_tower',JSON.stringify({best:0,v:0}));lss('k52_lgd','1');
+      const s0=U.sum(),t0=H.stats('trump'),p0=H.power('trump'),z=s0.hp===0&&s0.atk===0;U.check();const first=U.check().length===0;
+      Ch.own('A15');const s1=U.sum(),c1=s1.hp===U.L.find(x=>x.id==='chr').hp&&s1.atk===U.L.find(x=>x.id==='chr').atk;const up1=U.check();const n1=up1.length===1&&up1[0].id==='chr';
+      lss('k52_dlv','2');const s2=U.sum(),c2=s2.hp-s1.hp===U.L.find(x=>x.id==='dlv').hp;
+      lss('k52_clv',JSON.stringify({'trump:0-9':{l:30,b:2}}));const s3=U.sum(),c3=Math.abs(s3.atk-s2.atk-2*U.L.find(x=>x.id==='brk').atk)<1e-6;
+      lss('k52_tower',JSON.stringify({best:8,v:0}));const s4=U.sum(),L=U.list(),w=L.find(x=>x.id==='world').c,sk=L.find(x=>x.id==='skin').c,c4=w===1&&sk===2&&s4.hp-s3.hp===5+2*2;
+      const t4=H.stats('trump'),st=(t4.hp||0)-(t0.hp||0)===s4.hp&&Math.abs((t4.atk||0)-(t0.atk||0)-s4.atk)<1e-6&&H.power('trump')>p0;
+      E("HUB.gtab='ul'");E("META.go('grow')");await sleep(500);closeMods();const g=D().querySelector('#m-grow'),tab=!!(g&&g.querySelector('.hb-tabs [data-g=ul].on')&&g.querySelectorAll('.ul-row').length===U.L.length&&/解禁ボーナス/.test(g.innerText));E("HUB.gtab='tr'");
+      const ok=z&&first&&c1&&n1&&c2&&c3&&c4&&st&&tab;
+      return[ok,`はじめ 0 ${z?'○':'✕'}・仲間 ${c1?'○':'✕'}（知らせ ${n1?'○':'✕'}）・ダンジョンLv ${c2?'○':'✕'}・限界突破 ${c3?'○':'✕'}・塔8階で 世界${w}・着せ替え${sk} ${c4?'○':'✕'}・合計 HP+${s4.hp} 攻撃+${s4.atk}%・戦力に入る ${st?'○':'✕'}・育成「解禁」 ${tab?'○':'✕'}`]}
+    finally{keep.forEach(([k,v])=>v==null?lsd(k):lss(k,v));lsd('k52_vo');E("HUB.gtab='tr'");await home()}});
+  /* 2026-12-13 夜：着せ替えはクラシックだけ。ほかは 塔・ダンジョン・ログインの日数で解放（ロック中は鎖と「〇〇で解放」） */
+  await T('着せ替え：クラシック以外はロック・条件で解放・ロック中はえらべない（鎖の絵と「〇〇で解放」）',async()=>{await home();const ks=['k52_tower','k52_dlv','k52_lgd','k52_skin'],keep=ks.map(k=>[k,lsg(k)]),f=E('skinOpen'),SK=Object.keys(E('SKINS'));
+    try{lss('k52_tower',JSON.stringify({best:0,v:0}));lsd('k52_dlv');lss('k52_lgd','1');const o0=SK.filter(k=>f(k)),only=o0.length===1&&o0[0]==='classic';
+      lss('k52_tower',JSON.stringify({best:3,v:0}));const ice=f('ice')&&!f('thunder');lss('k52_dlv','3');const fire=f('fire')&&!f('dark');lss('k52_lgd','3');const wind=f('wind')&&!f('sakura');
+      lss('k52_tower',JSON.stringify({best:0,v:0}));lsd('k52_dlv');lss('k52_lgd','1');E("skin='classic'");
+      let ui=true,pick=true,n=0;if(E('SYSK')==='trump'){E('openSkins()');await sleep(250);const t=[...D().querySelectorAll('.tile')];n=t.filter(x=>x.classList.contains('sk-lk')).length;
+        ui=n===SK.length-1&&t.filter(x=>x.classList.contains('sk-lk')).every(x=>x.querySelector('.sk-chain')&&/で解放/.test(x.querySelector('.sk-how').textContent));
+        const lk=t.find(x=>x.classList.contains('sk-lk'));lk&&lk.click();pick=E('skin')==='classic';D().getElementById('modal').classList.add('hide')}
+      const ok=only&&ice&&fire&&wind&&ui&&pick;
+      return[ok,`はじめはクラシックだけ ${only?'○':'✕'}・塔3階で氷 ${ice?'○':'✕'}・ダンジョンLv2で炎 ${fire?'○':'✕'}・ログイン3日で風 ${wind?'○':'✕'}・画面 ロック${n} ${ui?'○':'✕'}・ロック中はえらべない ${pick?'○':'✕'}`]}
+    finally{keep.forEach(([k,v])=>v==null?lsd(k):lss(k,v));await home()}});
+  /* 2026-12-13 夜 オーナー「はって何これ？画像にして」：敵の上の 宝物・大罪は 字ではなく いつも絵（まだない絵は仮の ChatGPT の絵） */
+  await T('宝物・大罪：ぜんぶ絵で出る（字の「は」などは出ない）・絵がまだないものは仮の絵',async()=>{const R=E('RELICS'),SN=E('SINS'),rs=E('relSrc'),ss=E('sinSrc'),ra=E('relArt'),rk=E('relKey');
+    const okR=R.every(r=>!!rs(r)),okS=SN.every(s=>!!ss(s)),miss=R.filter(r=>!ra(r)).map(r=>rk(r)),missS=SN.filter(s=>!E('BGPIC')['sin_'+s.id]).map(s=>'sin_'+s.id);
+    return[okR&&okS,`宝物 ${R.length}こ ${okR?'○':'✕'}・大罪 ${SN.length}こ ${okS?'○':'✕'}${miss.length?`・まだ仮の絵：${miss.join('・')}`:''}${missS.length?`・${missS.join('・')}`:''}`]});
   /* 2026-12-13 札の強化（meta/cardlv.js）：Lv10で止まって限界突破、強化した札は役のチップが増える */
   await T('札の強化：Lv10で止まり 結晶で限界突破・最大Lv50・強化した札は役のチップが増える・育成に「札の強化」',async()=>{const CL=W.CLV;lsd('k52_clv');lsd('k52_clm');const g0=lsg('k52_gold');
     try{lss('k52_gold','10000000');CL.addMat('trump',5000);const id='0-9';let n=0;while(CL.up('trump',id))n++;const gate=CL.lv('trump',id)===10&&CL.state('trump',id)==='gate'&&n===9;
@@ -455,6 +492,14 @@ async function run(){
       await home();E("HUB.gtab='cl'");await page('grow');const ui=D().querySelectorAll('#m-grow .cl-c').length===52&&!!D().querySelector('#m-grow .hb-tabs [data-g=cl].on');E("HUB.gtab='tr'");
       return[gate&&noC&&b1&&mx&&dmg&&ui,`Lv10で止まる ${gate?'○':'✕'}・結晶なしで突破できない ${noC?'○':'✕'}・突破 ${b1?'○':'✕'}・最大Lv50（結晶11こ）${mx?'○':'✕'}・Lv20突破1回でチップ +${ch1-ch0} ${dmg?'○':'✕'}・画面 ${ui?'○':'✕'}`]}
     finally{lsd('k52_clv');lsd('k52_clm');if(g0==null)lsd('k52_gold');else lss('k52_gold',g0);closeMods()}});
+  /* 2026-12-13（3回目）UI：オーナー「切り替えで画面大きくなる」「開始の字が読めない」「点を世界のマークに」「装備の枠を大きく」 */
+  await T('切りかえでズームしない・開始ボタンは金のボタンの絵・世界のマーク（絵があれば）・装備のスロットが大きい',async()=>{const U=E('UX'),MI=k=>E('META').img(k);
+    const noZ=!!U&&![U.out,U.in,U.popFrom].some(f=>/scale\(/.test(String(f)));
+    await home();const st=D().querySelector('#m-home .h-start'),gold=!!st&&(/url\(/.test(W.getComputedStyle(st).borderImageSource||'')||(!!MI('bt_start')&&/url\(/.test(W.getComputedStyle(st).backgroundImage||'')));/* 2026-12-13 朝：ChatGPT の開始ボタン bt_start は背景の絵で敷く */
+    const ks=E('Object.keys(CHARS)'),dots=[...D().querySelectorAll('#m-home .m-dots u')],nImg=ks.filter(k=>MI('ic_wd_'+k)).length;
+    const emOk=dots.length===ks.length&&dots.every((u,j)=>!!u.querySelector('img')===!!MI('ic_wd_'+ks[j]));
+    await page('gear');const s=D().querySelector('#m-gear .t-slot'),sh=s?s.offsetHeight:0,big=sh>=80;await home();
+    return[noZ&&gold&&emOk&&big,`ズームなし ${noZ?'○':'✕'}・開始ボタン 金の絵 ${gold?'○':'✕'}・世界のマーク ${emOk?'○':'✕'}（絵 ${nImg}/${ks.length}・無い世界は点）・装備のスロット 高さ${sh}px ${big?'○':'✕'}`]});
   await T('テストのあいだ、ゲームのエラーが出ていない',()=>{const e=errs(t0);return[!e.length,e.length?errTxt(e):'エラー 0件']});
 
   /* ---------------------------------------------------------------- 後かたづけ */

@@ -4,7 +4,8 @@
    ・冒険に出るとき：押したボタンに吸いこまれるように暗転
    ・タップ演出：いま選んでいるキャラごとにちがう（エース=トランプのマーク／ハク=牌／ステラ=星／クロマ=絵の具／ツキ=桜と月）
    ・タイトル：ゲームで使う5人の絵（mo_*_idle）を並べる（前のタイトル絵の5人は別人だったため）
-   光・粒・形の演出だけをコードで作る。キャラの絵は ChatGPT 画像のまま。最後に読み込む。 */
+   光・粒・形の演出だけをコードで作る。キャラの絵は ChatGPT 画像のまま。最後に読み込む。
+   2026-12-13 オーナー「切り替えで画面大きくなる。カット入れてんの？直して」→ 画面・ポップアップ・冒険へ出る/帰るのズーム（拡大・縮小）はぜんぶやめて、短いフェードだけにした */
 (function(){
 'use strict';
 if(typeof META==='undefined')return;
@@ -21,16 +22,16 @@ const UX={tap:null,busy:0,next:null,
   flash(x,y,big){if(!fxOn())return;const d=document.createElement('div');d.className='ux-flash';d.style.left=x+'px';d.style.top=y+'px';layer().appendChild(d);
     d.animate([{transform:'translate(-50%,-50%) scale(.1)',opacity:.95},{transform:`translate(-50%,-50%) scale(${big?9:5})`,opacity:0}],{duration:big?520:420,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>d.remove()},
   org(el,p){const r=el.getBoundingClientRect();if(!p||!r.width)return '50% 50%';return `${Math.round(p.x-r.left)}px ${Math.round(p.y-r.top)}px`},
-  out(el,p,cb){let done=false;const fin=()=>{if(done)return;done=true;try{a.cancel()}catch(e){}el.style.transformOrigin='';cb()};el.style.transformOrigin=this.org(el,p);
-    const a=el.animate([{transform:'none',opacity:1,filter:'none'},{transform:'scale(1.28)',opacity:0,filter:'blur(4px) brightness(1.5)'}],{duration:190,easing:'cubic-bezier(.55,0,.85,.4)',fill:'forwards'});
-    a.onfinish=fin;setTimeout(fin,380)},
-  in(el,p){el.style.transformOrigin=this.org(el,p);
-    const k=p?[{transform:'scale(.76)',opacity:0,filter:'blur(3px)'},{transform:'none',opacity:1,filter:'none'}]:[{transform:'translateY(14px) scale(.97)',opacity:0},{transform:'none',opacity:1}];
-    el.animate(k,{duration:p?320:360,easing:'cubic-bezier(.2,.9,.3,1.12)'}).onfinish=()=>{el.style.transformOrigin=''}},
+  /* 2026-12-13 オーナー「切り替えで画面大きくなんだけど、これカット入れてんの？直して」
+     → 画面を大きく（scale 1.28 → .76 から）するズームをやめて、短いフェードだけにした（大きさは変えない） */
+  out(el,p,cb){let done=false;const fin=()=>{if(done)return;done=true;try{a.cancel()}catch(e){}cb()};
+    const a=el.animate([{opacity:1},{opacity:0}],{duration:110,easing:'ease-in',fill:'forwards'});
+    a.onfinish=fin;setTimeout(fin,260)},
+  in(el,p){el.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-out'})},
   /* ポップアップの箱を、押した位置から開く */
-  popFrom(box){if(!box||reduce())return;const p=this.recent(900)?this.tap:null,r=box.getBoundingClientRect();
-    const dx=p?p.x-(r.left+r.width/2):0,dy=p?p.y-(r.top+r.height/2):24;
-    box.animate([{transform:`translate(${dx}px,${dy}px) scale(${p?.12:.9})`,opacity:0},{offset:.7,transform:'translate(0,0) scale(1.03)',opacity:1},{transform:'none',opacity:1}],{duration:p?360:300,easing:'cubic-bezier(.2,.8,.3,1)'})}
+  /* 2026-12-13：小さい点から大きくふくらむのをやめて、少し下からふわっと出るだけ（大きさは変えない） */
+  popFrom(box){if(!box||reduce())return;
+    box.animate([{transform:'translateY(12px)',opacity:0},{transform:'none',opacity:1}],{duration:200,easing:'cubic-bezier(.2,.8,.3,1)'})}
 };
 window.UX=UX;
 function layer(){let l=document.getElementById('uxTap');if(!l){l=document.createElement('div');l.id='uxTap';document.body.appendChild(l)}return l}
@@ -49,23 +50,25 @@ document.querySelectorAll('#meta .m-page').forEach(p=>p.style.animation='none');
 /* タイトルをタッチ：押したところから光が広がり、タイトルが吸いこまれる */
 {const t=document.getElementById('m-title');if(t)t.addEventListener('click',()=>{const p=UX.tap,m=META.el();if(!p)return;UX.flash(p.x,p.y,1);
   const g=document.createElement('div');g.className='ux-tl ux-ghost';const src=t.querySelector('.ux-tl');if(src)g.innerHTML=src.innerHTML;m.appendChild(g);
-  g.style.transformOrigin=`${p.x}px ${p.y}px`;g.animate([{transform:'none',opacity:1,filter:'none'},{transform:'scale(1.8)',opacity:0,filter:'blur(5px) brightness(1.8)'}],{duration:480,easing:'cubic-bezier(.5,0,.8,.5)',fill:'forwards'}).onfinish=()=>g.remove();setTimeout(()=>g.remove(),900)},true)}
+  /* 2026-12-13：大きくしない（光ってから消える） */
+  g.animate([{opacity:1,filter:'none'},{opacity:0,filter:'brightness(1.6)'}],{duration:380,easing:'ease-in',fill:'forwards'}).onfinish=()=>g.remove();setTimeout(()=>g.remove(),900)},true)}
 /* ポップアップ（META.pop・購入確認・ログインボーナス など .m-modal） */
 new MutationObserver(ms=>ms.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('m-modal')){const b=n.querySelector('.m-box');if(b)UX.popFrom(b)}}))).observe(META.el(),{childList:true});
 /* 冒険へ出る：押したボタンに吸いこまれる */
 {const _h=META.hide;META.hide=function(){const m=document.getElementById('meta'),args=arguments;
   if(!m||m.style.display==='none'||!UX.recent(900)||reduce())return _h.apply(this,args);
-  const p=UX.tap;UX.flash(p.x,p.y,1);m.style.transformOrigin=`${p.x}px ${p.y}px`;m.style.pointerEvents='none';
-  const a=m.animate([{transform:'none',opacity:1,filter:'none'},{transform:'scale(2.4)',opacity:0,filter:'blur(6px) brightness(1.7)'}],{duration:460,easing:'cubic-bezier(.6,0,.9,.55)',fill:'forwards'});
-  let done=false;const fin=()=>{if(done)return;done=true;_h.apply(this,args);try{a.cancel()}catch(e){}m.style.transformOrigin='';m.style.pointerEvents=''};a.onfinish=fin;setTimeout(fin,700)}}
-/* 冒険から帰る：ホームがふわっと戻る */
+  /* 2026-12-13 オーナー「切り替えで画面大きくなる」→ 2.4倍に大きくするのをやめて、光ってから暗くなるだけ */
+  const p=UX.tap;UX.flash(p.x,p.y,1);m.style.pointerEvents='none';
+  const a=m.animate([{opacity:1,filter:'none'},{offset:.35,opacity:1,filter:'brightness(1.5)'},{opacity:0,filter:'brightness(.4)'}],{duration:360,easing:'ease-in',fill:'forwards'});
+  let done=false;const fin=()=>{if(done)return;done=true;_h.apply(this,args);try{a.cancel()}catch(e){}m.style.pointerEvents=''};a.onfinish=fin;setTimeout(fin,600)}}
+/* 冒険から帰る：ホームがふわっと戻る（大きさは変えない） */
 {const _s=META.show;META.show=function(){const m=document.getElementById('meta'),was=!m||m.style.display==='none';const r=_s.apply(this,arguments);
-  const mm=document.getElementById('meta');if(was&&mm&&!reduce())mm.animate([{transform:'scale(1.12)',opacity:0,filter:'blur(4px)'},{transform:'none',opacity:1,filter:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.3,1)'});return r}}
+  const mm=document.getElementById('meta');if(was&&mm&&!reduce())mm.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});return r}}
 /* 戦闘中の物語・えらぶ画面のパネル（popIn）も、押した位置から */
 if(typeof window.popIn==='function'){const _pi=window.popIn;window.popIn=function(p){_pi(p);if(!UX.recent(700)||reduce()||!p)return;
-  const g=document.getElementById('game'),z=parseFloat(g&&g.style.zoom)||1,r=p.getBoundingClientRect(),t=UX.tap;
-  p.classList.remove('pop');p.style.transformOrigin=`${Math.round((t.x-r.left)/z)}px ${Math.round((t.y-r.top)/z)}px`;
-  p.animate([{transform:'scale(.55)',opacity:0,filter:'blur(5px)'},{transform:'none',opacity:1,filter:'none'}],{duration:380,easing:'cubic-bezier(.2,.85,.3,1.08)'}).onfinish=()=>{p.style.transformOrigin=''}}}
+  /* 2026-12-13：押した所から大きくふくらむのをやめて、ふわっと出るだけ */
+  p.classList.remove('pop');
+  p.animate([{transform:'translateY(12px)',opacity:0},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'})}}
 
 /* =================================================================== キャラごとのタップ演出 */
 const TAP={

@@ -63,20 +63,18 @@ const ctxK=()=>{try{if(META.inRun||(S&&S.mode))return SYSK}catch(e){}return META
 const DUP=[2,5,15,40];
 function getItem(s,r,extra){if(EQ.inv().some(x=>x.s===s&&x.r===r)){HUB.add({stone:DUP[r]});return Object.assign({s,r,dup:DUP[r]},extra||{})}return Object.assign({},EQ.add(s,r),extra||{})}
 function getCI(k,s,r){if(CI.has(k,s,r)){HUB.add({stone:DUP[r]});return{ci:k,s,r,dup:DUP[r]}}CI.set(k,s,r,0);return{ci:k,s,r}}
-/* 新しい仲間（専用召喚の SSR の半分。まだ仲間になっていないキャラだけ：meta/roster.js） */
-function getChr(k){const c=window.CHR&&CHR.give(k);return c?{chr:c.id,ck:k,r:3}:null}
-/* 2026-12-13 ピース：まだ仲間でないキャラ（そのテーマ）のピースを r に応じた数（50こで交換：meta/roster.js） */
-function getPc(k,r){const L=window.CHR?CHR.lockedOf(k):[];if(!L.length)return null;const c=L[Math.random()*L.length|0],n=G.PCQ[r];CHR.addPc(c.id,n);return{pc:c.id,ck:k,r,n}}
-function view(x){if(x.pc){const c=CHR.byId(x.pc),h=CHR.pc(x.pc);return{img:CHR.portraitSrc(c),r:x.r,name:c.n+'のピース',badge:'×'+x.n,pc:1,sub:`${CHARS[x.ck].t}の仲間「${c.n}」のピース ×${x.n}（いま ${h}/${CHR.PCN}）。${CHR.PCN}こで仲間にできる`}}
+/* 専用召喚の SSR の半分：この世界のキャラ（主役・仲間）が1人。まだいない仲間 → 仲間に／もういるキャラ → そのキャラのピース（かぶり）：meta/roster.js CHR.roll
+   2026-12-13 夜：前の「まだいない仲間のピース（50こで交換）」はやめた。ピースは かぶりで出て、★ランクを上げるのに使う */
+function getChr(k){const g=window.CHR&&CHR.roll&&CHR.roll(k);if(!g)return null;return g.isNew?{chr:g.c.id,ck:k,r:3}:{pc:g.c.id,ck:k,r:3,n:g.n}}
+function view(x){if(x.pc){const c=CHR.byId(x.pc),h=CHR.pc(x.pc),N=CHR.pcNeed(x.pc),rk=CHR.rank(x.pc);return{img:CHR.portraitSrc(c),r:x.r,name:c.n+'のピース',badge:'×'+x.n,pc:1,sub:`${c.n}がかぶった → ${c.n}のピース ×${x.n}（いま ${h}こ${N?`・★${rk+1}まで ${N}こ`:'・★5 最大'}）。ピースで ${c.n}の★ランクが上がる`}}
   if(x.chr){const c=CHR.byId(x.chr);return{img:CHR.portraitSrc(c),r:3,name:c.n,badge:'仲間',chr:1,sub:`新しい仲間！ ${CHARS[x.ck].t}の札使い「${c.n}」。能力「${c.ab.n}」${c.ab.d}`}}
   if(x.ci)return{img:CI.img(x.ci),r:x.r,name:CI.name(x.ci,x.s,x.r),badge:CI.suit(x.ci,x.s),dup:x.dup,sub:CHARS[x.ci].n+'専用　'+CI.desc(x.ci,x.s,x.r,0)};
   return{img:META.eqIc(x),r:x.r,name:EQ.NM[x.s][x.r],dup:x.dup,up:x.up,sub:EQ.sname(x.s)+'　'+EQ.fmt(EQ.st(x))}}
 
 /* =================================================================== ガチャ */
 const G={
-  ONE:150,TEN:1500,W:[55,30,12,3],VID:4,PITY:{sr:10,ssr:50},AD:5,CHR_P:.5,/* 専用召喚の SSR のうち、新しい仲間（まるごと）になる割合（まだ仲間になっていないキャラがいるときだけ） */
-  PC_P:.5,PCQ:[1,2,5,10],/* 2026-12-13 専用召喚：まるごと以外の結果の半分はピース（N1・R2・SR5・SSR10こ）。のこりは専用の札の力 */
-  T:[{id:'eq',n:'装備召喚',t:'装備',sub:'武器・頭・体・手袋・靴・指輪・デッキ'},{id:'pet',n:'ペット召喚',t:'ペット',sub:'いっしょに戦う相棒'},{id:'bless',n:'加護召喚',t:'加護',sub:'星・月・太陽・世界の加護'},{id:'ch',n:'専用召喚',t:'専用',sub:'札の力・仲間のピース（50こで新しい仲間）'}],
+  ONE:150,TEN:1500,W:[55,30,12,3],VID:4,PITY:{sr:10,ssr:50},AD:5,CHR_P:.5,/* 専用召喚の SSR のうち、この世界のキャラ（主役・仲間）が出る割合。いないキャラは仲間に、いるキャラはピース×CHR.DUP（2026-12-13 夜） */
+  T:[{id:'eq',n:'装備召喚',t:'装備',sub:'武器・頭・体・手袋・靴・指輪・デッキ'},{id:'pet',n:'ペット召喚',t:'ペット',sub:'いっしょに戦う相棒'},{id:'bless',n:'加護召喚',t:'加護',sub:'星・月・太陽・世界の加護'},{id:'ch',n:'専用召喚',t:'専用',sub:'札の力・キャラ（かぶるとピース → ★ランク）'}],
   tab:'eq',chK:null,
   st(){const o=J('k52_g2',{})||{};o.p=o.p&&typeof o.p==='object'?o.p:{};o.vid=o.vid&&typeof o.vid==='object'?o.vid:{};if(o.d!==META.today()){o.d=META.today();o.vid={}}o.ssr=Math.max(0,+o.ssr||0);return o},
   save(o){SV('k52_g2',o)},
@@ -98,32 +96,32 @@ const G={
       out.push(getItem(s,r,{up:isUp}))}
     SV('k52_gacha',g);return out},
   pullX(id,n,o){o=o||{};const s0=this.st(),p=s0.p[id]=Object.assign({sr:0,ssr:0},s0.p[id]),out=[],k=id==='ch'?this.ck():null;
-    const one=r=>id==='ch'?(r===3&&window.CHR&&CHR.lockedOf(k).length&&Math.random()<this.CHR_P&&getChr(k))||(Math.random()<this.PC_P&&getPc(k,r))||getCI(k,Math.random()*4|0,r):getItem(id,r);
+    const one=r=>id==='ch'?(r===3&&window.CHR&&CHR.pool&&CHR.pool(k).length&&Math.random()<this.CHR_P&&getChr(k))||getCI(k,Math.random()*4|0,r):getItem(id,r);
     for(let i=0;i<n;i++){if(o.ssr){out.push(one(3));continue}
       p.sr++;p.ssr++;let r=EQ.roll(this.W);
       if(r<2&&(p.sr>=this.PITY.sr||(n>=10&&i===n-1&&!out.some(x=>x.r>=2))))r=2;
       if(p.ssr>=this.PITY.ssr)r=3;if(r>=2)p.sr=0;if(r===3)p.ssr=0;out.push(one(r))}
     this.save(s0);return out},
   pull(id,n,o){return id==='eq'?this.pullEq(n,o):this.pullX(id,n,o)},
-  /* ---- 2026-12-13「ガチャリスト」：出るもの全部と、1回あたりの確率（％）。上の引くしくみ（W・UP・CHR_P・PC_P）から計算するので、表示と中身がずれない ---- */
+  /* ---- 2026-12-13「ガチャリスト」：出るもの全部と、1回あたりの確率（％）。上の引くしくみ（W・UP・CHR_P）から計算するので、表示と中身がずれない ---- */
   rates(id){const W=this.W,rows=[],add=(r,img,name,p,o)=>rows.push(Object.assign({r,imgs:[].concat(img).filter(Boolean),name,p},o||{}));
     if(id==='eq'){const up=HUB.upSlots();for(let r=0;r<4;r++)for(const s of EQSL){const u=r===3&&up.includes(s),p=r<3?W[r]/EQSL.length:W[3]*(.5*(u?1/up.length:0)+.5/EQSL.length);
         add(r,META.eqIc({s,r}),EQ.NM[s][r],p,{tag:u?'UP':EQ.sname(s)})}}
     else if(id==='pet'||id==='bless'){for(let r=0;r<4;r++)add(r,META.eqIc({s:id,r}),EQ.NM[id][r],W[r],{tag:id==='pet'?'ペット':'加護'})}
-    else{const k=this.ck(),L=window.CHR?CHR.lockedOf(k):[];
+    else{const k=this.ck(),L=window.CHR&&CHR.pool?CHR.pool(k):[];
       for(let r=0;r<4;r++){let b=W[r];
-        if(r===3&&L.length){const w=b*this.CHR_P;L.forEach(c=>add(3,CHR.portraitSrc(c),c.n,w/L.length,{tag:'仲間まるごと',chr:1}));b-=w}
-        if(L.length){add(r,L.map(c=>CHR.portraitSrc(c)),`仲間のピース ×${this.PCQ[r]}`,b*this.PC_P,{tag:'だれか1人',pc:1});b*=1-this.PC_P}
+        /* 2026-12-13 夜：キャラは SSR だけ。いないキャラは仲間に、いるキャラは ピース×DUP（かぶり） */
+        if(r===3&&L.length){const w=b*this.CHR_P;L.forEach(c=>{const o=CHR.isOwned(c);add(3,CHR.portraitSrc(c),o?`${c.n}のピース ×${CHR.DUP}`:c.n,w/L.length,{tag:o?'かぶり → ★ランク用':'新しい仲間',chr:o?0:1,pc:o?1:0})});b-=w}
         for(let s=0;s<4;s++)add(r,CI.img(k),CI.name(k,s,r),b/4,{tag:CI.suit(k,s),sub:CI.desc(k,s,r,0)})}}
     return rows},
   infoPop(id){const T=this.T.find(x=>x.id===id)||this.T[0],rows=this.rates(id),k=id==='ch'?this.ck():null,eq=id==='eq';
     const f=p=>{const s=p>=1?p.toFixed(2):p>=.1?p.toFixed(3):p.toFixed(4);return s.replace(/\.?0+$/,'')};
     const pi=eq?{sr:HUB.GP.sr,ssr:HUB.GP.up}:{sr:this.PITY.sr,ssr:this.PITY.ssr};
     const sec=r=>{const a=rows.filter(x=>x.r===r);return a.length?`<div class="gi-sec q${r}"><div class="gi-h"><b>${RN[r]}</b><span>合計 ${f(a.reduce((t,x)=>t+x.p,0))}%</span></div>${a.map(x=>`<div class="gi-it${x.chr?' chr':''}${x.pc?' pc':''}"><span class="gi-pic${x.imgs.length>1?' n':''}">${x.imgs.slice(0,5).map(s=>`<img src="${s}" alt="">`).join('')}</span><span class="gi-nm"><b>${x.name}</b><small>${x.tag||''}</small></span><em>${f(x.p)}%</em></div>`).join('')}</div>`:''};
-    const L=k&&window.CHR?CHR.lockedOf(k):[];
+    const L=k&&window.CHR?CHR.lockedOf(k):[],P=k&&window.CHR&&CHR.pool?CHR.pool(k):[];
     META.pop(`<div class="m-t">${T.n}の内容</div>${k?`<div class="gi-k" style="--c:${CHARS[k].col}"><img src="${CI.img(k)}" alt=""><b>${CHARS[k].t}</b>${META.locked(k)?'<small>まだ使えない世界：仲間が出たら すぐ使える</small>':''}</div>`:''}
 <div class="gi-rr">${[3,2,1,0].map(r=>`<span class="q${r}">${RN[r]} <b>${this.W[r]}%</b></span>`).join('')}</div>
-<div class="gi-n">・${pi.sr}回以内に SR以上 確定・${pi.ssr}回以内に ${eq?'UP装備（SSR）':'SSR'} 確定<br>・10連は SR以上が1つ確定${eq?`<br>・SSRの半分以上は UP装備（${HUB.upSlots().map(s=>EQ.NM[s][3]).join('・')}）<br>・${HUB.GP.sel}回ごとに UP装備選択券`:''}${k&&L.length?`<br>・SSRの${Math.round(this.CHR_P*100)}%は まだいない仲間（まるごと）。ほかの結果の${Math.round(this.PC_P*100)}%は 仲間のピース（${CHR.PCN}こで仲間に）`:''}${k&&!L.length?'<br>・この世界の仲間は全員そろっている（ピースは出ない）':''}<br>・持っているものが出たら強化石に（N${DUP[0]}・R${DUP[1]}・SR${DUP[2]}・SSR${DUP[3]}）</div>
+<div class="gi-n">・${pi.sr}回以内に SR以上 確定・${pi.ssr}回以内に ${eq?'UP装備（SSR）':'SSR'} 確定<br>・10連は SR以上が1つ確定${eq?`<br>・SSRの半分以上は UP装備（${HUB.upSlots().map(s=>EQ.NM[s][3]).join('・')}）<br>・${HUB.GP.sel}回ごとに UP装備選択券`:''}${k&&P.length?`<br>・SSRの${Math.round(this.CHR_P*100)}%は この世界のキャラ（${P.length}人のだれか）。まだいない仲間なら 仲間に${L.length?'':'（いまは全員そろっている）'}<br>・もういるキャラ（主役も）が出たら かぶり → そのキャラのピース×${CHR.DUP}。ピースで★ランクが上がる（★1→★5：${CHR.RKC.slice(1).join('・')}こ。★5で 最大HP+${CHR.RKB[5].hp}・攻撃+${CHR.RKB[5].atk}%）`:''}<br>・持っているものが出たら強化石に（N${DUP[0]}・R${DUP[1]}・SR${DUP[2]}・SSR${DUP[3]}）</div>
 <div class="gi-body">${[3,2,1,0].map(sec).join('')}</div><div class="gi-n">％は1回あたり（天井・10連の確定は入れていない）</div>`,d=>d.classList.add('gi-pop'))},
   pay(n){const m=HUB.mat(),c=n>1?this.TEN:this.ONE;if(m.ticket>=n){HUB.add({ticket:n},-1);return true}if(META.cr()>=c){META.addCr(-c);return true}return false},
   run(id,n,o){const out=this.pull(id,n,o);this.reRender();this.show(out)},
@@ -133,7 +131,8 @@ const G={
     fx('summon_gate',d.querySelector('img'),{size:420});setTimeout(()=>{d.remove();this.resPop(out)},1500)},
   resPop(out){const vs=out.map(view),dup=vs.reduce((a,v)=>a+(v.dup||0),0);snd('upgrade');
     META.pop(`<div class="m-t">${out.length>1?'10連 召喚結果':'召喚結果'}</div><div class="g-res${vs.length>1?' many':''}">${vs.map((v,i)=>`<div class="g-card q${v.r}${v.up?' up':''}${v.dup?' dup':''}${v.chr?' chr':''}${v.pc?' pc':''}" style="animation-delay:${i*.12}s"><img src="${v.img}" alt="">${v.badge?`<span class="g2-bd">${v.badge}</span>`:''}<i>${RN[v.r]}</i>${v.up?'<u>UP</u>':''}<b>${v.name}</b>${v.dup?`<s>強化石+${v.dup}</s>`:''}</div>`).join('')}</div>
-${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので、強化石になった':vs[0].sub}</div>`:''}${dup&&vs.length>1?`<div class="m-note2">かぶり → 強化石 +${dup}</div>`:''}${out.some(x=>x.chr)?`<div class="m-note2 g2-newc">新しい仲間！ ホームの「キャラ変更」か「キャラ紹介」でえらべる</div>`:''}${out.some(x=>x.pc)?`<div class="m-note2 g2-newc">ピースが${CHR.PCN}こ たまると仲間にできる（専用召喚の画面か「キャラ変更」で交換）</div>`:''}${out.some(x=>x.ci)?'<div class="m-note2">専用の札の力は、持っているだけで効く（「装備」の「専用」で強化）</div>':out.some(x=>x.chr||x.pc)?'':'<div class="m-note2">「装備」タブで付けられる</div>'}`);
+${vs.length===1?`<div class="m-note2">${vs[0].dup?'もう持っているので、強化石になった':vs[0].sub}</div>`:''}${dup&&vs.length>1?`<div class="m-note2">かぶり → 強化石 +${dup}</div>`:''}${out.some(x=>x.chr)?`<div class="m-note2 g2-newc">新しい仲間！ ホームの「キャラ変更」か「キャラ紹介」でえらべる${window.UNLK?`<br>解禁ボーナス：${UNLK.txt('chr',out.filter(x=>x.chr).length)}（ずっと・全キャラ）`:''}</div>`:''}${out.some(x=>x.pc)?`<div class="m-note2 g2-newc">かぶったキャラはピースに。ピースで★ランクが上がる（「キャラ変更」で★をタップ）</div>`:''}${out.some(x=>x.ci)?'<div class="m-note2">専用の札の力は、持っているだけで効く（「装備」の「専用」で強化）</div>':out.some(x=>x.chr||x.pc)?'':'<div class="m-note2">「装備」タブで付けられる</div>'}`);
+    if(out.some(x=>x.chr)&&window.UNLK)setTimeout(()=>UNLK.check(['chr']),200);/* 新しい仲間の解禁ボーナスは上に書いたので、だまって数える */
     if(out.some(x=>x.r>=3))setTimeout(()=>fx('light_rain',document.querySelector('#meta .m-modal:last-child .g-res'),{size:340,theme:'holy'}),150)},
   /* ---- 動画（テスト：本番は広告SDKの動画） ---- */
   video(id){if(this.vidLeft(id)<1){HUB.toast('今日の動画は見おわった（0時に回復）');return}

@@ -335,28 +335,50 @@ const CHR=window.CHR={R,ALL,MAIN,BASE,
   /* 専用召喚の SSR：まだ仲間になっていないキャラを1人（かぶらない） */
   give(k){const c=pick(this.lockedOf(k));if(!c)return null;this.own(c.id);this.faces();return c},
   drop(k){return this.give(k)},dropOk(k){return this.lockedOf(k).length>0},
-  /* ---- 2026-12-13 ピース：専用召喚でふつうに出る。50こで そのキャラと交換。¥3,600 でも買える（k52_vpc：{ID:数}） ----
-     仲間になると、そのテーマ（職業）は 塔の階を待たずに すぐ使える（META.locked は meta/frames.js） */
-  PCN:50,YEN:3600,
+  /* ---- 2026-12-13 夜 ピースと★ランク（オーナー「キャラが当たって、かぶったらピース。ピースがそろって評価が上がる。キャラごとに5レベル」）----
+     ・専用召喚の SSR でこの世界のキャラ（主役・仲間）が出る：まだいない仲間 → 仲間に（★1）／もういるキャラ → そのキャラのピース ×DUP（k52_vpc：{ID:数}）
+     ・ピースで ★1→★5（k52_vrk：{ID:★}）。★ごとに、そのキャラで戦うときの 最大HP と 攻撃（ダメージ%）が上がる（HUB.stats → CHR.rkStats）
+     ・前の「ピース50こで仲間にする」はやめた。¥3,600 で仲間にするのは そのまま（META.confirm：テスト中は支払いなし）
+     ・仲間になると、そのテーマ（職業）は 塔の階を待たずに すぐ使える（META.locked は meta/frames.js）
+     数字は はじめの案（docs/アップデート_ガチャとダンジョン.md） */
+  YEN:3600,DUP:10,RKMAX:5,
+  RKC:[0,10,20,30,40],/* ★n → ★n+1 に使うピース（RKC[n]）。★5まで ぜんぶで100こ＝かぶり10回 */
+  RKB:[null,{hp:0,atk:0},{hp:4,atk:2},{hp:8,atk:4},{hp:14,atk:7},{hp:20,atk:10}],/* ★ごとの合計（最大HP・攻撃%） */
+  rkAll(){let o={};try{o=JSON.parse(LS.get('k52_vrk')||'{}')||{}}catch(e){}return o&&typeof o==='object'&&!Array.isArray(o)?o:{}},
+  rank(id){const c=ALL[id];if(!c||!this.isOwned(c))return 0;return Math.max(1,Math.min(this.RKMAX,Math.floor(+this.rkAll()[id]||1)))},
+  pcNeed(id){const r=this.rank(id);return r&&r<this.RKMAX?this.RKC[r]:0},
+  canRank(id){const n=this.pcNeed(id);return n>0&&this.pc(id)>=n},
+  rankUp(id){if(!this.canRank(id))return 0;this.addPc(id,-this.pcNeed(id));const o=this.rkAll(),v=this.rank(id)+1;o[id]=v;LS.set('k52_vrk',JSON.stringify(o));return v},
+  /* いまのキャラの★の分（HUB.stats が足す） */
+  rkStats(k){const c=this.cur(k);return c&&c.kind!=='base'?this.RKB[this.rank(c.id)]||null:null},
+  stars(id){const r=this.rank(id);return '★'.repeat(r)+'☆'.repeat(this.RKMAX-r)},
+  /* 専用召喚の SSR：この世界のキャラ（主役・仲間）から1人。まだいない仲間 → 仲間に／もういる → ピース */
+  pool(k){return (R[k]||[]).filter(c=>c.kind==='main'||c.kind==='gacha')},
+  roll(k){const c=pick(this.pool(k));if(!c)return null;if(!this.isOwned(c)){this.own(c.id);this.faces();return{c,isNew:true}}this.addPc(c.id,this.DUP);return{c,isNew:false,n:this.DUP}},
   pcAll(){let o={};try{o=JSON.parse(LS.get('k52_vpc')||'{}')||{}}catch(e){}return o&&typeof o==='object'&&!Array.isArray(o)?o:{}},
   pc(id){return Math.max(0,Math.floor(+this.pcAll()[id]||0))},
   addPc(id,n){const o=this.pcAll();o[id]=Math.max(0,this.pc(id)+Math.floor(+n||0));LS.set('k52_vpc',JSON.stringify(o));return o[id]},
-  /* ピース50こ → 仲間。まだ仲間でない・ピースが足りるときだけ */
-  exch(id){const c=ALL[id];if(!c||c.kind!=='gacha'||this.isOwned(c)||this.pc(id)<this.PCN)return null;this.addPc(id,-this.PCN);this.own(id);this.faces();return c},
   /* ¥3,600 で買う（テスト中は実際の支払いなし：META.confirm） */
   buy(id,after){const c=ALL[id];if(!c||c.kind!=='gacha'||this.isOwned(c))return;
     META.confirm({id:'vc_'+id,n:`${c.n}（${CHARS[c.k].t}の仲間）`,ic:has('mo_'+id+'_idle')?'mo_'+id+'_idle':BASE[c.k].img,yen:this.YEN,own:()=>this.isOwned(c),
-      buy:()=>{if(this.isOwned(c))return;this.own(id);this.faces();snd('upgrade');if(after)setTimeout(after,950)}})},
-  /* まだ仲間でないキャラの画面：ピース・交換・購入 */
-  getPop(id,after){const c=ALL[id];if(!c)return null;const k=c.k,own=this.isOwned(c),n=this.pc(id),N=this.PCN,a=this.abOf(c);
-    const d=META.pop(`<div class="m-t">${esc(c.n)}<small class="vs-pt">${CHARS[k].t}</small></div><div class="vs-gp" style="--vc:${c.col}"><img src="${this.thumb(c,k)}" alt=""></div>
-${a?`<div class="vs-ab"><b>${esc(a.n)}</b>${esc(a.d)}</div>`:''}
-${own?'<div class="vs-gn">もう仲間になっている</div>':`<div class="vs-pb"><span>ピース</span><div class="vs-bar"><i style="width:${Math.min(100,n/N*100)}%"></i></div><b>${n}/${N}</b></div>
-<div class="vs-bs"><button class="m-buy" data-a="ex"${n>=N?'':' disabled'}>ピース${N}こで仲間にする</button><button class="m-buy vs-yen" data-a="yen">¥${this.YEN.toLocaleString()}で仲間にする</button></div>
-<div class="vs-gn">ピースは「専用召喚」（${CHARS[k].t}）で出る。仲間になると${CHARS[k].t}は すぐ使える</div>`}`,
-      x=>{const e=x.querySelector('[data-a=ex]'),y=x.querySelector('[data-a=yen]');
-        if(e)e.onclick=()=>{const g=this.exch(id);if(!g)return;try{META.sfx()}catch(z){}x.remove();try{window.GACHA&&GACHA.resPop([{chr:id,ck:k,r:3}])}catch(z){}if(after)after()};
-        if(y)y.onclick=()=>{try{META.sfx()}catch(z){}x.remove();this.buy(id,after)}});d.classList.add('vs-pop');return d},
+      buy:()=>{if(this.isOwned(c))return;this.own(id);this.faces();snd('upgrade');try{window.UNLK&&setTimeout(()=>UNLK.check(),400)}catch(e){}if(after)setTimeout(after,950)}})},
+  /* キャラの画面（2026-12-13 夜）：まだいない仲間 → ¥3,600 で仲間に（ChatGPT の金のボタン bt_gold）／いるキャラ → ★ランク・ピース・★を上げる（bt_pink） */
+  getPop(id,after){const c=ALL[id];if(!c)return null;const k=c.k,own=this.isOwned(c),a=this.abOf(c);imgCSS();
+    const body=()=>{if(!this.isOwned(c))return `<div class="vs-bs"><button class="m-buy vs-yen" data-a="yen">¥${this.YEN.toLocaleString()}で仲間にする</button></div>
+<div class="vs-gn">専用召喚（${CHARS[k].t}）の SSR で出る。仲間になると${CHARS[k].t}は すぐ使える<br>${window.UNLK?'仲間になると 解禁ボーナス：'+UNLK.txt('chr')+'（全キャラ・ずっと）':''}</div>`;
+      const r=this.rank(id),n=this.pc(id),N=this.pcNeed(id),b=this.RKB[r]||{},b2=this.RKB[r+1];
+      return `<div class="vs-rk"><b>${this.stars(id)}</b><span>★${r}${r>=this.RKMAX?'（最大）':''}　最大HP <em>+${b.hp||0}</em>・攻撃 <em>+${b.atk||0}%</em></span></div>
+${N?`<div class="vs-pb"><span>ピース</span><div class="vs-bar"><i style="width:${Math.min(100,n/N*100)}%"></i></div><b>${n}/${N}</b></div>
+<div class="vs-bs"><button class="m-buy vs-rkb" data-a="rk"${n>=N?'':' disabled'}>${n>=N?`★${r+1}に上げる<small>最大HP+${b2.hp}・攻撃+${b2.atk}%</small>`:`★${r+1}まで ピースあと${N-n}こ`}</button></div>`:`<div class="vs-gn">★${this.RKMAX}（最大）・ピース ${n}こ</div>`}
+<div class="vs-gn">専用召喚（${CHARS[k].t}）で${esc(c.n)}がかぶると ピース×${this.DUP}。★は${esc(c.n)}で戦うときに効く</div>`};
+    const d=META.pop(`<div class="m-t">${esc(c.n)}<small class="vs-pt">${CHARS[k].t}</small></div><div class="vs-gp${own?'':' lk'}" style="--vc:${c.col}"><img src="${this.thumb(c,k)}" alt=""></div>
+${a?`<div class="vs-ab"><b>${esc(a.n)}</b>${esc(a.d)}</div>`:''}<div class="vs-body">${body()}</div>`,
+      x=>{const bind=()=>{const y=x.querySelector('[data-a=yen]'),r=x.querySelector('[data-a=rk]');
+        if(y)y.onclick=()=>{try{META.sfx()}catch(z){}x.remove();this.buy(id,after)};
+        if(r)r.onclick=()=>{const v=this.rankUp(id);if(!v){snd('deselect');return}snd('upgrade');x.querySelector('.vs-body').innerHTML=body();bind();
+          try{if(window.GFX&&GFX.on())GFX.play('levelup',{at:x.querySelector('.vs-rk'),size:220})}catch(z){}
+          try{HUB.toast(`${c.n} ★${v}！ 最大HP+${this.RKB[v].hp}・攻撃+${this.RKB[v].atk}%`)}catch(z){}if(after)after('rk')}};bind()});
+    d.classList.add('vs-pop');return d},
   /* 固有能力（テーマのもとの能力）は はじめの姿だけ。主役と仲間は自分の能力 */
   sig(k){return this.cur(k).kind==='base'},
   abOf(c){return c&&c.kind!=='base'&&c.ab?c.ab:null},
@@ -401,10 +423,13 @@ ${own?'<div class="vs-gn">もう仲間になっている</div>':`<div class="vs-
   pickHTML(k){if(!R[k])return '';const cur=this.cur(k),busy=!this.canSet(k);
     return `<div class="vs-wrap"><div class="vs-h"><span>キャラをえらぶ</span><small>${this.ownedOf(k).length}/${this.list(k).length}</small></div><div class="vs-row${busy?' busy':''}" data-k="${k}">${this.list(k).map(c=>{const own=this.isOwned(c),on=c===cur;
       /* 2026-12-12 オーナー「主役とか仲間とか書いてあるのはいらない」：札（はじめ／主役／仲間）は出さない */
-      const a=this.abOf(c),pn=own?0:this.pc(c.id),sub=!own?`ピース ${pn}/${this.PCN}`:a?a.s:(BASE[k].abil||[''])[0];
-      return `<button class="vs-c${on?' on':''}${own?'':' lock'}${!own&&pn>=this.PCN?' ready':''}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(a?a.n+'：'+a.d:(BASE[k].abil||['',''])[1]):'ピース50こ か ¥3,600 で仲間になる')}"><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}</span><small>${esc(sub)}</small>${!own?`<i class="vs-pbar"><u style="width:${Math.min(100,pn/this.PCN*100)}%"></u></i>`:''}</button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
+      /* 2026-12-13 夜：持っているキャラは★ランク（★をタップ、またはえらんでいるキャラをもう一度タップで ★の画面）。まだいない仲間は 専用召喚か ¥3,600 */
+      const a=this.abOf(c),rk=own&&c.kind!=='base'?this.rank(c.id):0,cr=rk&&this.canRank(c.id),sub=!own?'専用召喚・¥3,600':a?a.s:(BASE[k].abil||[''])[0];
+      return `<button class="vs-c${on?' on':''}${own?'':' lock'}${cr?' ready':''}" data-id="${c.id}" style="--vc:${c.col}" title="${esc(own?(a?a.n+'：'+a.d:(BASE[k].abil||['',''])[1]):'専用召喚で出る・¥3,600 でも仲間になる')}"><img src="${this.thumb(c,k)}" alt=""><span class="vs-n">${esc(c.n)}</span><small>${esc(sub)}</small>${rk?`<i class="vs-st" data-rk="${c.id}">${this.stars(c.id)}</i>`:''}</button>`}).join('')}</div>${busy?'<div class="vs-note">冒険中のキャラは、冒険が終わったら変えられる</div>':''}</div>`},
   pickBind(p,k,done){p.querySelectorAll('.vs-c').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const id=b.dataset.id,c=id==='base'?BE[k]:ALL[id];
-    if(!this.isOwned(c)){try{META.sfx()}catch(e){}const pp=b.closest('.m-modal');this.getPop(id,()=>{if(pp){pp.remove();this.pickPop(k)}});return}/* 2026-12-13 まだ仲間でないキャラ：ピースで交換・¥3,600で買う */
+    /* 2026-12-13 夜：まだ仲間でないキャラ → ¥3,600 の画面。★をタップ／えらんでいるキャラをもう一度 → ★ランクの画面 */
+    if(!this.isOwned(c)||(c.kind!=='base'&&(ev.target.closest('.vs-st')||this.cur(k)===c))){try{META.sfx()}catch(e){}const pp=b.closest('.m-modal');
+      this.getPop(id,w=>{if(!pp)return;if(w==='rk'){const v=pp.querySelector('.vs-wrap');if(v){v.outerHTML=this.pickHTML(k);this.pickBind(pp,k,done)}return}pp.remove();this.pickPop(k)});return}
     if(!this.canSet(k)){snd('deselect');try{HUB.toast('冒険が終わったら変えられる')}catch(e){}return}
     if(this.cur(k)===c)return;this.set(k,id);snd('upgrade');if(done)done()})},
   pickPop(k){const d=META.pop(`<div class="m-t">${CHARS[k].t}のキャラ</div>${this.pickHTML(k)}<div class="m-note2">えらんだキャラで冒険する（装備・レベルは${CHARS[k].t}でいっしょ）</div>`);d.classList.add('vs-pop');
@@ -439,6 +464,58 @@ if(typeof META!=='undefined'&&META.r_home){const _h=META.r_home;META.r_home=func
     b.onclick=e=>{e.stopPropagation();try{META.sfx()}catch(x){}CHR.pickPop(k)};const pc=sl.querySelector('.m-pic');(pc||sl).appendChild(b)})}catch(e){console.error('CHR.home',e)}
   return r}}
 setTimeout(()=>CHR.faces(),2500);
+
+/* ---------------- 2026-12-13 夜 解禁ボーナス  window.UNLK ----------------
+   オーナー「すべての解禁要素に、基礎能力アップをつけて。じゃないとやる意味ない。何かを解禁するたびに何かが上がる」
+   ・解禁したものの数だけ、ずっと 最大HP と 攻撃（ダメージ%）が上がる。全キャラ共通（HUB.stats が UNLK.add で足す → 戦力・戦闘の S.eq にも入る）
+   ・数えるもの：世界（主役）の解放・仲間・カードの着せ替え・ダンジョンLvの解放・札の限界突破
+   ・ふえたら知らせる（k52_unlk：前に見た数。はじめて開いたときは 数えるだけ）。着せ替えは「解放！」の画面、ほかはトースト
+   ・合計は ホームの「育成」→「解禁」タブ。数字は はじめの案（docs/アップデート_ガチャとダンジョン.md） */
+const UNLK=window.UNLK={
+  L:[{id:'world',n:'世界（主役）の解放',ic:'ic_tower',hp:5,atk:2,how:'道化師の塔を5階ごと／専用召喚で仲間',
+      cnt:()=>Object.keys(CHARS).filter(k=>META.unlockAt(k)>0&&!META.locked(k)).length,max:()=>Object.keys(CHARS).filter(k=>META.unlockAt(k)>0).length},
+     {id:'chr',n:'仲間',ic:'ic_who',hp:3,atk:1,how:'専用召喚の SSR・¥3,600',
+      cnt:()=>Object.values(ALL).filter(c=>c.kind==='gacha'&&CHR.isOwned(c)).length,max:()=>Object.values(ALL).filter(c=>c.kind==='gacha').length},
+     {id:'skin',n:'カードの着せ替え',ic:'ic_gift',hp:2,atk:.5,how:'塔・ダンジョン・ログインの日数',
+      cnt:()=>typeof skinCount==='function'?skinCount():0,max:()=>typeof SKINLK!=='undefined'?Object.keys(SKINLK).length:0},
+     {id:'dlv',n:'ダンジョンLvの解放',ic:'ic_chap',hp:1,atk:0,how:'ダンジョンをクリア',
+      cnt:()=>Math.max(0,Math.min(74,Math.floor(+LS.get('k52_dlv')||1)-1)),max:()=>74},
+     {id:'brk',n:'札の限界突破',ic:'ic_fuse',hp:0,atk:.1,how:'育成 →「札の強化」',
+      cnt:()=>window.CLV?Object.values(CLV.all()).reduce((t,v)=>t+Math.max(0,Math.min(4,(v&&v.b)|0)),0):0,max:()=>window.CLV?CLV.WK.length*4*16:0}],
+  list(){return this.L.map(x=>{let n=0,m=0;try{n=Math.max(0,x.cnt()|0);m=x.max()|0}catch(e){}return Object.assign({},x,{c:n,m})})},
+  sum(){let hp=0,atk=0;this.list().forEach(x=>{hp+=x.hp*x.c;atk+=x.atk*x.c});return{hp:Math.floor(hp+1e-9),atk:Math.round(atk*10)/10}},
+  add(t){const s=this.sum();if(s.hp)t.hp=(t.hp||0)+s.hp;if(s.atk)t.atk=(t.atk||0)+s.atk;return t},
+  txt(id,d){d=d||1;const x=this.L.find(y=>y.id===id);if(!x)return '';const a=[];if(x.hp)a.push(`最大HP+${Math.round(x.hp*d*10)/10}`);if(x.atk)a.push(`攻撃+${Math.round(x.atk*d*10)/10}%`);return a.join('・')},
+  seen(){let o=null;try{o=JSON.parse(LS.get('k52_unlk')||'null')}catch(e){}return o&&typeof o==='object'&&!Array.isArray(o)?o:null},
+  /* ふえた解禁を知らせる（冒険中はしない）。q：もう知らせたので だまって数えるもの（id の配列）。もどり値：ふえたもの */
+  check(q){try{if(META.inRun)return [];q=q||[];const L=this.list(),o=this.seen(),now={};L.forEach(x=>now[x.id]=x.c);
+    const sk=typeof SKINLK!=='undefined'?Object.keys(SKINLK).filter(k=>skinOpen(k)):[];now.sk=sk;LS.set('k52_unlk',JSON.stringify(now));if(!o)return [];
+    const up=L.filter(x=>x.c>(+o[x.id]||0)).map(x=>({id:x.id,c:x.c,x,d:x.c-(+o[x.id]||0)}));
+    const nsk=sk.filter(k=>!(Array.isArray(o.sk)?o.sk:[]).includes(k));if(nsk.length&&up.some(u=>u.id==='skin'))this.skinPop(nsk);
+    up.filter(u=>u.id!=='skin'&&!q.includes(u.id)).forEach((u,i)=>setTimeout(()=>{try{HUB.toast(`解禁ボーナス！ ${u.x.n}+${u.d}：${this.txt(u.id,u.d)}`)}catch(e){}},300+i*1900));
+    return up}catch(e){console.error('UNLK',e);return []}},
+  skinPop(ks){const nm=ks.map(k=>`「${SKINS[k].n}」`).join('');
+    const d=META.pop(`<div class="m-t">着せ替え 解放！</div><div class="ul-sk"></div><div class="m-note2">${nm}の着せ替えが使えるようになった（戦闘の上の「着せ替え」）<br><b class="ul-b">解禁ボーナス：${this.txt('skin',ks.length)}（ずっと・全キャラ）</b></div>`);
+    try{const w=d.querySelector('.ul-sk');if(SYSK==='trump'&&typeof cardEl==='function')ks.slice(0,3).forEach(k=>{w.appendChild(cardEl({r:14,s:0},k))});else w.remove()}catch(e){}snd('upgrade');return d},
+  /* 育成 →「解禁」タブ */
+  render(w){const L=this.list(),s=this.sum();
+    w.innerHTML=`<div class="ul-top"><small>解禁ボーナス（ずっと・全キャラ）</small><b>最大HP <em>+${s.hp}</em>　攻撃 <em>+${s.atk}%</em></b></div>
+<div class="ul-list">${L.map(x=>`<div class="ul-row"><img src="${metaImg(x.ic)}" alt=""><div class="ul-in"><b>${x.n}<span>${x.c}${x.m?'/'+x.m:''}</span></b><small>1つごとに ${this.txt(x.id)}　<i>${x.how}</i></small></div><em>${[x.hp?'HP+'+Math.floor(x.hp*x.c+1e-9):'',x.atk?'攻撃+'+Math.round(x.atk*x.c*10)/10+'%':''].filter(Boolean).join('<br>')}</em></div>`).join('')}</div>
+<div class="m-note2">何かを解禁するたびに、ずっと強くなる。キャラの★ランクは そのキャラだけの強化（キャラ変更で ★をタップ）</div>`}
+};
+/* HUB.stats は meta/hub.js（UNLK.add と CHR.rkStats を足す）。ホームにもどるたびに ふえた解禁を知らせる */
+if(typeof META!=='undefined'&&META.go){const _go=META.go;META.go=function(){const r=_go.apply(this,arguments);setTimeout(()=>UNLK.check(),350);return r}}
+if(typeof META!=='undefined'&&META.r_grow){const _g=META.r_grow;META.r_grow=function(){const r=_g.apply(this,arguments);try{const p=document.getElementById('m-grow'),t=p&&p.querySelector('.hb-tabs');
+  if(t&&!t.querySelector('[data-g=ul]')){const b=document.createElement('button');b.dataset.g='ul';b.textContent='解禁';if(HUB.gtab==='ul'){t.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on')}
+    b.onclick=()=>{this.sfx();HUB.gtab='ul';this.r_grow()};t.appendChild(b)}
+  if(HUB.gtab==='ul'){const w=p.querySelector('.hb-gw');if(w){w.classList.add('ul-w');UNLK.render(w)}}}catch(e){console.error('UNLK',e)}return r}}
+/* ボタンの絵（ChatGPT：bt_gold・bt_pink・bt_off）。絵が読みこまれてから1回だけ */
+let imgDone=false;
+function imgCSS(){if(imgDone)return;const g=metaImg('bt_gold'),p=metaImg('bt_pink'),o=metaImg('bt_off');if(!g)return;imgDone=true;const s=document.createElement('style');s.id='rosterImgCSS';s.textContent=`
+html body #meta .vs-pop .vs-bs .m-buy{display:block!important;width:min(100%,330px)!important;margin:0 auto!important;padding:11px 6px!important;background:none!important;box-shadow:none!important;border-radius:0!important;border:solid transparent!important;border-width:0 30px!important;border-image:url(${g}) 0 120 fill / 0 30px stretch!important;color:#3a1a00!important;text-shadow:0 1px 0 rgba(255,255,255,.5)!important;font-size:18px!important;letter-spacing:.04em;line-height:1.25!important;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))!important;animation:none!important}
+html body #meta .vs-pop .vs-bs .m-buy small{display:block;font-size:12px;letter-spacing:0;opacity:.95}
+html body #meta .vs-pop .vs-bs .m-buy.vs-rkb{border-image-source:url(${p||g})!important;color:#fff!important;text-shadow:0 1px 2px #5a0030!important}
+html body #meta .vs-pop .vs-bs .m-buy:disabled{border-image-source:url(${o||g})!important;color:#efe6ff!important;text-shadow:0 1px 2px #000!important;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))!important}`;document.head.appendChild(s)}
 
 /* ---------------- 見た目 ---------------- */
 const st=document.createElement('style');st.id='rosterCSS';st.textContent=`
@@ -485,5 +562,25 @@ const st=document.createElement('style');st.id='rosterCSS';st.textContent=`
 .vs-bs{display:flex;flex-direction:column;align-items:center;gap:8px;margin:8px 0 4px}
 .vs-gn{font-size:13px;line-height:1.5;color:#cfc4e0;margin-top:4px}
 .g2-newc{color:#ffe08a!important;font-weight:900}
+/* 2026-12-13 夜 ★ランク */
+#meta .vs-c .vs-st{display:block;font-style:normal;font-size:11px;line-height:1.1;letter-spacing:-.5px;color:#ffd04a;text-shadow:0 1px 2px #000;margin-top:2px;padding:1px 3px;border-radius:6px;background:rgba(0,0,0,.45)}
+#meta .vs-c.ready .vs-st{animation:vsGlow 1.2s infinite;color:#fff2a0}
+.vs-gp.lk img{filter:grayscale(.6) brightness(.7) drop-shadow(0 4px 8px #000)}
+.vs-rk{display:flex;flex-direction:column;align-items:center;margin:6px 0 2px}
+.vs-rk b{font-size:24px;letter-spacing:2px;color:#ffd04a;text-shadow:0 0 8px rgba(255,200,60,.7),0 2px 0 #000}
+.vs-rk span{font-size:14px;color:#efe6ff}.vs-rk em{font-style:normal;font-weight:900;color:#9fe09a}
+/* 2026-12-13 夜 解禁ボーナス（育成 →「解禁」） */
+#meta .hb-gw.ul-w{display:block;width:100%;max-width:560px;margin:0 auto}
+.ul-top{display:flex;flex-direction:column;align-items:center;padding:8px;margin:4px 0 8px;border-radius:12px;background:rgba(10,6,20,.78);border:1px solid #b08a3a}
+.ul-top small{font-size:13px;color:#d8c8a0}.ul-top b{font-size:20px;color:#fff}.ul-top em{font-style:normal;color:#9fe09a}
+.ul-list{display:flex;flex-direction:column;gap:6px}
+.ul-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(10,6,20,.72);border:1px solid rgba(176,138,58,.6)}
+.ul-row img{width:44px;height:44px;object-fit:contain;flex:none}
+.ul-in{flex:1;min-width:0;display:flex;flex-direction:column}
+.ul-in b{font-size:15px;color:#ffe08a}.ul-in b span{margin-left:8px;font-size:13px;color:#fff}
+.ul-in small{font-size:12px;color:#cfc4e0;line-height:1.35}.ul-in i{font-style:normal;color:#a89cc0}
+.ul-row>em{flex:none;font-style:normal;font-weight:900;font-size:13px;color:#9fe09a;text-align:right;line-height:1.3}
+.ul-sk{display:flex;justify-content:center;gap:6px;margin:6px 0}
+.ul-b{color:#9fe09a}
 `;document.head.appendChild(st);
 })();

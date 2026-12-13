@@ -70,7 +70,13 @@ HOME.vs=function(){document.querySelectorAll('#m-home .m-sl .vs-hb').forEach(b=>
   b.innerHTML=`<span class="vs-fc"><i>${src?`<img src="${src}" alt="">`:''}</i>${all?`<b>${own}/${all}</b>`:''}</span><span>キャラ変更</span>`;
   const im=b.querySelector('.vs-fc img');if(!im)return;let n=0;const fit=()=>{const nw=im.naturalWidth,nh=im.naturalHeight;if(!nw)return;let T={};try{T=GFX.tables.FACE||{};if(!T[key])CHR.faces()}catch(e){}const f=T[key]||[.5,.12];
     /* 顔の表は「絵のいちばん上」が基準なので、手を上げたポーズだと手になる→胸から上をうつす */const cx=Math.min(.6,Math.max(.4,f[0])),W=100,H=W*nh/nw;im.style.width=W+'px';im.style.left=(23-cx*W)+'px';im.style.top=(23-.24*H)+'px';if(!T[key]&&n++<6)setTimeout(fit,500)};if(im.complete)fit();else im.onload=fit})};
-{const _rh=META.r_home;if(_rh)META.r_home=function(){const r=_rh.apply(this,arguments);try{HOME.vs()}catch(e){console.error('frames vs',e)}try{HOME.init()}catch(e){console.error('frames home',e)}return r}}
+/* 2026-12-13 オーナー「戦力の下の点々を、世界のマークに」→ ChatGPT のアイコン ic_wd_<世界>（スペード・牌・タロットの裏・カラーズの獅子・花札）。
+   絵がまだ無い世界は今までの点のまま。いま選んでいる世界は明るく大きく、ほかは暗く */
+HOME.dots=function(){const p=document.getElementById('m-home'),car=p&&p.querySelector('.m-car');if(!p)return;const ks=car?[...car.children].map(x=>x.dataset.k):Object.keys(CHARS);
+  let any=false;p.querySelectorAll('.m-dots u').forEach((u,j)=>{const k=ks[j],src=k?IMG('ic_wd_'+k):'';const C=(window.CHARS||{})[k];if(C)u.setAttribute('aria-label',C.t||C.n||k);
+    if(src){any=true;if(!u.querySelector('img'))u.innerHTML=`<img src="${src}" alt="">`;u.classList.add('em')}else{u.innerHTML='';u.classList.remove('em')}});
+  p.classList.toggle('wd-em',any)};
+{const _rh=META.r_home;if(_rh)META.r_home=function(){const r=_rh.apply(this,arguments);try{HOME.vs()}catch(e){console.error('frames vs',e)}try{HOME.dots()}catch(e){console.error('frames dots',e)}try{HOME.init()}catch(e){console.error('frames home',e)}return r}}
 /* 2026-12-13「専用召喚でキャラが出たら、塔○階で解放を待たずに すぐ使える（その職業だけ）」 */
 {const _lk=META.locked;if(_lk)META.locked=function(k){if(!_lk.apply(this,arguments))return false;try{return !CHR.ownedOf(k).some(c=>c.kind==='gacha')}catch(e){return true}}}
 /* 鎖を押したときの知らせ：キャラを大きく（黒い影）・字を大きく */
@@ -183,7 +189,61 @@ html body #player #phpText{zoom:.86;flex:none}
 }
 /* ダンジョンの「出撃 ○○ 戦力」帯：見出しの枠の絵 */
 html #meta .dg-hero{border:solid transparent!important;border-width:6px 26px!important;border-image:${u('fr_head')} 30% 18% fill / 6px 26px stretch!important;background:none!important;border-radius:0!important}
+/* ================= 2026-12-13（3回目）UI：オーナーの声 ================= */
+/* ① 戦力の下の点 → 世界のマーク（ic_wd_*。絵が無い世界は点のまま） */
+/*    点（高さ10px）のすき間は12pxしかないので、マークがあるときだけキャラの枠の下を26px上げて、マークの段（高さ36px）を作る */
+html #meta #m-home.wd-em .m-car{bottom:194px}
+html #meta #m-home.wd-em .m-arw{top:calc(96px + (100% - 290px)/2)}
+html #meta #m-home.wd-em .m-dots{bottom:157px;height:36px;gap:8px;align-items:center}
+@media (max-height:700px){html #meta #m-home.wd-em .m-car{bottom:176px}html #meta #m-home.wd-em .m-dots{bottom:141px;height:34px}}
+html #meta #m-home .m-dots u.em{width:28px;height:28px;border-radius:0;background:none;box-shadow:none;display:flex;align-items:center;justify-content:center;opacity:.72;filter:grayscale(.45) brightness(.85);transition:width .25s,height .25s,opacity .25s,filter .25s}
+html #meta #m-home .m-dots u.em img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.85));pointer-events:none}
+html #meta #m-home .m-dots u.em.on{width:36px;height:36px;opacity:1;filter:drop-shadow(0 0 6px #ffd77a) brightness(1.08)}
+/* ② 開始ボタン：「字が読めない・クロードっぽい」→ ChatGPT の金のボタン（bt_start があればそれ）。字は白＋こげ茶のふち＋立体 */
+html #meta #m-home .h-start:not(.buy){background:none!important;box-shadow:none!important;border-radius:0!important;border:solid transparent!important;border-width:0 40px!important;border-image:${u(IMG('bt_start')?'bt_start':'bt_gold')} 0 120 fill / 0 40px stretch!important;padding:9px 16px 12px!important;min-width:210px;color:#fff6d8!important;font-size:26px!important;letter-spacing:.12em;line-height:1.15!important;filter:drop-shadow(0 5px 7px rgba(0,0,0,.65));
+  text-shadow:-2px -2px 0 #4a1800,2px -2px 0 #4a1800,-2px 2px 0 #4a1800,2px 2px 0 #4a1800,0 -2px 0 #4a1800,0 2px 0 #4a1800,-2px 0 0 #4a1800,2px 0 0 #4a1800,0 3px 0 #2a0c00,0 4px 0 #2a0c00,0 5px 0 #2a0c00,0 8px 8px rgba(0,0,0,.6)!important}
+html #meta #m-home .h-start:not(.buy):active{filter:drop-shadow(0 2px 3px rgba(0,0,0,.65)) brightness(.95);translate:0 2px}
+/* 2026-12-13 朝：ChatGPT の「開始」ボタン専用の枠 bt_start（真紅＋金・上に紫の宝石）ができたので、それを伸ばさず縦横比のまま敷く */
+${IMG('bt_start')?`html #meta #m-home .h-start:not(.buy){border:0!important;border-image:none!important;background:${u('bt_start')} center/100% 100% no-repeat!important;width:262px;height:80px;min-width:0!important;padding:0 0 4px!important;display:flex!important;align-items:center;justify-content:center}`:''}
+html #meta #m-home .h-start .m-cost{display:inline-flex;align-items:center;gap:2px;margin-left:8px!important;padding:1px 9px 1px 3px;border-radius:12px;background:rgba(40,14,0,.66);box-shadow:inset 0 0 0 1px rgba(255,225,150,.6);font-size:16px;letter-spacing:0;line-height:1.2;vertical-align:middle;color:#fff;text-shadow:0 1px 2px #000!important}
+html #meta #m-home .h-start .m-cost img{width:20px;height:20px}
+/* ③ 動画（広告）の待ち画面：画面は ChatGPT の松明の枠、残り秒はメダル、PR は札、ボタンは ChatGPT のボタン（待っている間は暗いボタン） */
+html body .gv-scr{box-sizing:border-box;border:solid transparent!important;border-width:14px 16px!important;border-image:${u('fr_dg')} 12% 8% / 14px 16px stretch!important;border-radius:0!important;background:#000 padding-box!important;margin:6px auto 10px!important;width:100%!important;max-width:330px}
+html body .gv-cd{right:4px!important;top:4px!important;width:42px;height:45px;min-width:0!important;border:0!important;border-radius:0!important;background:${u('fr_med')} center/contain no-repeat!important;color:#ffe9a8!important;font-size:18px!important;line-height:45px!important;text-shadow:0 2px 0 #3a1050,0 0 6px #c06aff!important;z-index:3}
+html body .gv-lb{left:4px!important;top:7px!important;padding:2px 14px!important;border-radius:0!important;background:${u('fr_pill')} center/100% 100% no-repeat!important;color:#ffe08a!important;font-size:12px!important;text-shadow:0 1px 2px #000!important;z-index:3}
+html body #meta .m-box .gv-scr~.m-buy,html body .spd-pop .m-box .gv-scr~.m-buy{display:block!important;width:100%!important;margin:8px 0 2px!important;padding:10px 4px!important;font-size:19px!important;line-height:1.2!important;background:none!important;box-shadow:none!important;border-radius:0!important;border:solid transparent!important;border-width:0 26px!important;border-image:${u('bt_gold')} 0 120 fill / 0 26px stretch!important;opacity:1!important;color:#fff6d8!important;filter:drop-shadow(0 4px 5px rgba(0,0,0,.6))!important;
+  text-shadow:-2px -2px 0 #4a1800,2px -2px 0 #4a1800,-2px 2px 0 #4a1800,2px 2px 0 #4a1800,0 -2px 0 #4a1800,0 2px 0 #4a1800,0 3px 0 #2a0c00,0 4px 0 #2a0c00,0 6px 6px rgba(0,0,0,.5)!important}
+html body #meta .m-box .gv-scr~.m-buy:disabled,html body .spd-pop .m-box .gv-scr~.m-buy:disabled{border-image-source:${u('bt_off')}!important;color:#efe6ff!important;cursor:default;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))!important;
+  text-shadow:-2px -2px 0 #1a0a28,2px -2px 0 #1a0a28,-2px 2px 0 #1a0a28,2px 2px 0 #1a0a28,0 -2px 0 #1a0a28,0 2px 0 #1a0a28,0 3px 0 #000,0 4px 0 #000!important}
+html body .m-box .gv-scr~.m-note2{font-size:12px!important;color:#d8cceb!important;text-shadow:0 1px 2px #000}
+/* ④ 冒険の準備（ショップのいちばん下「次の冒険 HP+10」など）：CSS の箱をやめて ChatGPT の枠、値段は金のボタンの絵、字は白＋ふち */
+html #meta .s2-pp .m-item,html #meta .hb-sec+.m-grid .m-item{border:solid transparent!important;border-width:20px 18px!important;border-image:${u('fr_card')} 22% fill / 20px 18px stretch!important;background:none!important;border-radius:0!important;box-shadow:none!important;padding:0 0 2px!important}
+html #meta .s2-pp .m-item .m-in,html #meta .hb-sec+.m-grid .m-item .m-in{color:#fff!important;font-size:15px!important;line-height:1.3!important;text-shadow:-1px -1px 0 #1a0a28,1px -1px 0 #1a0a28,-1px 1px 0 #1a0a28,1px 1px 0 #1a0a28,0 2px 0 #1a0a28,0 3px 4px rgba(0,0,0,.7)!important}
+html #meta .s2-pp .m-item .m-pr,html #meta .hb-sec+.m-grid .m-item .m-pr{background:none!important;box-shadow:none!important;border-radius:0!important;border:solid transparent!important;border-width:0 20px!important;border-image:${u('bt_gold')} 0 120 fill / 0 20px stretch!important;padding:4px 4px!important;color:#fff6d8!important;font-size:17px!important;
+  text-shadow:-1.5px -1.5px 0 #4a1800,1.5px -1.5px 0 #4a1800,-1.5px 1.5px 0 #4a1800,1.5px 1.5px 0 #4a1800,0 2px 0 #4a1800,0 3px 0 #2a0c00!important}
+/*    押したときの「買う？」の箱（ショップの品物ぜんぶ共通）：CSS の黒い箱と灰色のボタン → ChatGPT の紫の枠と金のボタン（買えないときは暗いボタン） */
+html body #meta .m-modal>.m-box:not(.fr):has(>.m-big){min-width:280px;border:30px solid transparent!important;border-image:${u('fr_panel')} 26% fill / 30px stretch!important;background:none!important;box-shadow:0 0 40px rgba(0,0,0,.8)!important;border-radius:0!important;padding:4px 8px 2px!important}
+html body #meta .m-modal>.m-box:not(.fr):has(>.m-big) .m-x{top:-22px;right:-18px;width:32px;height:32px;border-radius:50%!important;background:#2a1838!important;border:2px solid #c9a24a!important;display:flex!important;align-items:center;justify-content:center}
+html body #meta .m-modal>.m-box:has(>.m-big) .m-buy{background:none!important;box-shadow:none!important;border-radius:0!important;border:solid transparent!important;border-width:0 26px!important;border-image:${u('bt_gold')} 0 120 fill / 0 26px stretch!important;padding:10px 10px!important;min-width:200px;font-size:19px!important;color:#fff6d8!important;opacity:1!important;filter:drop-shadow(0 4px 5px rgba(0,0,0,.6))!important;
+  text-shadow:-2px -2px 0 #4a1800,2px -2px 0 #4a1800,-2px 2px 0 #4a1800,2px 2px 0 #4a1800,0 -2px 0 #4a1800,0 2px 0 #4a1800,0 3px 0 #2a0c00,0 4px 0 #2a0c00,0 6px 6px rgba(0,0,0,.5)!important}
+html body #meta .m-modal>.m-box:has(>.m-big) .m-buy:disabled{border-image-source:${u('bt_off')}!important;color:#efe6ff!important;cursor:default;
+  text-shadow:-2px -2px 0 #1a0a28,2px -2px 0 #1a0a28,-2px 2px 0 #1a0a28,2px 2px 0 #1a0a28,0 -2px 0 #1a0a28,0 2px 0 #1a0a28,0 3px 0 #000,0 4px 0 #000!important}
+/* ⑤ 装備のスロット：大きく・縦長に（装備の画面は下へスクロールできるので、場所をとってよい） */
+html #meta #m-gear .t-body{height:560px!important;min-height:0!important}
+html #meta #m-gear .t-col{width:94px!important}
+html #meta #m-gear .t-col .t-slot{width:82px!important;height:90px!important;margin:0 auto 20px!important;flex:none!important}
+html #meta #m-gear .t-slot i{font-size:13px!important;bottom:-20px!important}
+html #meta #m-gear .t-slot .t-plus{font-size:28px!important}
+html #meta #m-gear .t-slot em{font-size:14px!important;right:8px!important;bottom:6px!important}
+/* ⑥ たて画面のバトル：画面の高さ（--gh）より中身が少しだけ高く、バトルに入ると全体が縮み・ホームに戻ると大きくなっていた（412×860 で 0.981 → 0.955）。
+   敵の枠の最低の高さを下げて、いつも画面の高さに収める（＝画面の大きさが切りかえで変わらない） */
+@media (max-aspect-ratio:1/1){
+html body #stage{min-height:196px!important}
+html body #stage:not(.multi) .f-spr{width:clamp(168px,calc(100cqh - 52px),300px)!important;height:clamp(168px,calc(100cqh - 52px),300px)!important}
+html body.sysmj #stage{min-height:180px!important}
+html body.sysmj #stage:not(.multi) .f-spr{width:clamp(150px,calc(100cqh - 64px),240px)!important;height:clamp(150px,calc(100cqh - 64px),240px)!important}
+}
 `;document.head.appendChild(s);return true}
 if(!css()){const t=setInterval(()=>{if(css())clearInterval(t)},400);setTimeout(()=>clearInterval(t),60000)}
-{const m=document.getElementById('meta');if(m&&META.tab==='home'&&m.style.display!=='none'&&!m.classList.contains('title'))try{HOME.init()}catch(e){}}
+{const m=document.getElementById('meta');if(m&&META.tab==='home'&&m.style.display!=='none'&&!m.classList.contains('title'))try{HOME.dots();HOME.init()}catch(e){}}
 })();

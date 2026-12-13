@@ -10,7 +10,8 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0b0812;color:#eee;font-family:"Hiragino Sans",sans-serif;min-height:100vh;overflow-x:hidden;user-select:none}
-canvas,img{image-rendering:pixelated;image-rendering:crisp-edges}
+/* 2026-12-13 オーナー「解像度低ない？」：ドット時代の「ぜんぶドット表示」が残っていて、ChatGPT の絵が粗く見えていた→ふつうのなめらか表示に（ドットは廃止） */
+canvas,img{image-rendering:auto}
 #game{max-width:920px;margin:0 auto;padding:10px;position:relative;min-height:100vh;display:flex;flex-direction:column;gap:6px}
 .top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #relics{display:flex;gap:4px;flex-wrap:wrap;flex:1;justify-content:flex-end}
@@ -230,6 +231,15 @@ button.play{border-image:none;background:linear-gradient(180deg,#ff6a96,#b0204e)
 #relics .relic{width:38px;height:38px;border-radius:9px;overflow:hidden;cursor:help;border:2px solid #b08a3a;box-shadow:0 0 0 1px #000,0 2px 6px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;background:#1e1626;transition:transform .12s}
 #relics .relic img{width:100%;height:100%;object-fit:cover;display:block}
 #relics .relic:hover{transform:scale(1.15);border-color:#ffd860}
+/* 2026-12-13 夜 着せ替えのロック（暗い札・ChatGPT の鎖・「〇〇で解放」は ChatGPT の札の枠 fr_pill） */
+.tile.sk-lk{position:relative;cursor:not-allowed}
+.tile.sk-lk .sk-cards{filter:grayscale(1) brightness(.4)}
+.tile .sk-chain{position:absolute;left:50%;top:36%;width:60px;height:60px;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 2px 4px #000)}
+.tile .sk-how{margin-top:4px;padding:6px 16px;font-size:12px;font-weight:900;line-height:1.2;white-space:nowrap;color:#fff;text-shadow:0 1px 2px #000;background-position:center;background-size:100% 100%;background-repeat:no-repeat;text-align:center}
+.tile .sk-now{margin-top:2px;font-size:11px;color:#c8bce0;white-space:nowrap}
+.tile.sk-no{animation:skNo .35s}
+@keyframes skNo{20%,60%{translate:-5px 0}40%,80%{translate:5px 0}}
+#relics .relic.sin{border-color:var(--sc,#d04060);background:radial-gradient(circle,#5a1428,#14040a);box-shadow:0 0 0 1px #000,0 0 6px var(--sc,#d04060)}/* 大罪：その罪の色の枠 */
 #tip{position:fixed;z-index:9999;display:none;max-width:260px;padding:8px 12px;background:rgba(18,12,28,.96);border:2px solid #c9a24a;border-radius:8px;color:#eee;font-size:13px;line-height:1.5;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.7)}
 #tip b{display:block;color:#ffd860;font-size:14px;margin-bottom:2px}
 /* ロード画面（起動時にデータを読みおわるまで）：絵は kv10（ちびキャラの5人・ChatGPT 製）＝ data/loading.webp、上の空にロゴ（title_logo の小さい写し＝ data/loading_logo.webp） */
@@ -1360,6 +1370,17 @@ const SKINS={
  star:{n:'星空',ink:['#e8eeff','#ff7090'],hi:'#3a4a90',sh:'#04060f',ol:'#050816',px:(x,y,W,H)=>{const h=hs(x,y);if(h<2)return'#ffffff';if(h===2)return'#ffe080';if(h===3||h===4)return'#3a2a70';return y/H<.5?'#0e1636':'#16104a'}},
 };
 let skin=LS.get('k52_skin')||'classic';if(!SKINS[skin])skin='classic';
+/* 2026-12-13 夜 オーナー「着せ替えはロックして。クラシックだけにして。解禁要素にするから」：
+   クラシック以外は 条件を満たすと解放（はじめの案）。解放するたびに 解禁ボーナス（window.UNLK：meta/roster.js）
+   tw＝道化師の塔の最高階／dl＝ダンジョンLvをクリアした数（k52_dlv-1）／lg＝ログインした日の数（k52_lgd：loginCheck で数える） */
+const SKINLK={ice:{t:'tw',v:3},fire:{t:'dl',v:2},wind:{t:'lg',v:3},thunder:{t:'tw',v:8},dark:{t:'dl',v:5},sakura:{t:'lg',v:7},gold:{t:'tw',v:15},mecha:{t:'dl',v:10},star:{t:'lg',v:14}};
+function skinNow(t){try{if(t==='tw')return HUB.tw().best||0;if(t==='dl')return Math.max(0,Math.min(74,Math.floor(+LS.get('k52_dlv')||1)-1));if(t==='lg')return Math.max(1,Math.floor(+LS.get('k52_lgd')||0))}catch(e){}return 0}
+function skinOpen(k){const c=SKINLK[k];return !!SKINS[k]&&(!c||skinNow(c.t)>=c.v)}
+function skinHow(k){const c=SKINLK[k];if(!c)return '';return c.t==='tw'?`塔 第${c.v}階で解放`:c.t==='dl'?`ダンジョンLv${c.v}で解放`:`ログイン${c.v}日で解放`}
+function skinProg(k){const c=SKINLK[k];if(!c)return '';const n=skinNow(c.t);return c.t==='tw'?`いまの記録 第${n}階`:c.t==='dl'?(n?`いま Lv${n}までクリア`:'まだクリアなし'):`いま ${n}日`}
+function skinCount(){return Object.keys(SKINLK).filter(skinOpen).length}
+/* 前にえらんでいた着せ替えが まだ解放されていなければ クラシックにもどす（塔・ダンジョンの記録が読めるようになってから） */
+addEventListener('load',()=>{if(!skinOpen(skin)){skin='classic';LS.set('k52_skin','classic')}});
 const ENH={gold:{n:'金箔の刻印',d:'役に使うとチップ+30',ic:'coin',col:'#ffd84a',i:0},ruby:{n:'紅玉の刻印',d:'役に使うと倍率+2',ic:'ruby',col:'#ff3048',i:1},rainbow:{n:'虹彩の刻印',d:'役に使うと倍率×1.5',ic:'star',col:'rainbow',i:2},
  steel:{n:'鋼鉄の刻印',d:'役に使うと防御+8',ic:'plate',col:'#c0c8d8',i:3},legend:{n:'伝説の刻印',d:'役に使うとチップ+50・倍率×3',ic:'star',col:'rainbow',i:4},emerald:{n:'翠玉の刻印',d:'役に使うと体力5回復',ic:'heal',col:'#40e080',i:5},
  echo:{n:'双子の刻印',d:'このカードの効果が2回分になる',ic:'star',col:'#ffb0e0',i:6},glass:{n:'硝子の刻印',d:'役に使うと倍率×2。ただし1/4で砕けて消える',ic:'star',col:'#c0f0ff',i:7},lucky:{n:'幸運の刻印',d:'役に使うと倍率+1・コイン+5',ic:'coin',col:'#80ff60',i:8},
@@ -1683,7 +1704,7 @@ const ENHLIST=()=>[...Object.entries(ENH).map(([k,e])=>({id:k,n:e.n,d:e.d,img:'e
 function achv(){const mons=aiList(),m=mons.filter(e=>seen.has(e.id)).length/mons.length,el=ENHLIST(),e=el.filter(x=>EVER.enh.has(x.id)).length/el.length,il=ITEMS(),i=il.filter(x=>EVER.item.has(x.id)).length/il.length;
   return{m,e,i,all:Math.floor((m+e+i)/3*100)}}
 function dexGrid(p,list,got){const g=document.createElement('div');g.className='grid';list.forEach(it=>{const t=document.createElement('div');t.className='tile';const ok=got(it);
-  if(it.img&&BGPIC[it.img]){const im=document.createElement('img');im.src=BGPIC[it.img].src;im.style.cssText=`width:64px;height:64px;border-radius:10px;${ok?'':'filter:brightness(0) opacity(.5)'}`;t.appendChild(im)}
+  if(it.img&&(BGPIC[it.img]||BGPIC.it_buff)){const im=document.createElement('img');im.src=(BGPIC[it.img]||BGPIC.it_buff).src;/* 絵がまだない物は仮の絵 */im.style.cssText=`width:64px;height:64px;border-radius:10px;${ok?'':'filter:brightness(0) opacity(.5)'}`;t.appendChild(im)}
   else if(it.el){const cv=gridCanvas(ICONS[ELTOICON[it.el]],IPAL,2);cv.style.cssText=`width:48px;height:48px;${ok?'':'filter:brightness(0) opacity(.5)'}`;t.appendChild(cv)}
   t.appendChild(pxText(ok?it.n:'？？？',{size:12,scale:2,color:ok?'#fd8':'#777'}));if(ok)t.appendChild(pxText(it.d,{size:12,scale:1,color:'#ccb',maxW:150}));g.appendChild(t)});p.appendChild(g)}
 function openDex2(kind){openModal(p=>{const a=achv();
@@ -1888,8 +1909,10 @@ function topInfo(){const el=$('floorInfo');if(!el)return;const P=k=>BGPIC[k]?BGP
   el.innerHTML=`<span class="ti-fl${g?' g':''}">${door?`<img src="${door}" alt="">`:''}<b>${num}</b>${lv?`<em>${lv}</em>`:''}</span><span class="ti-it">${deckIconHTML()}<b>${S.deck.length}</b></span><span class="ti-it"><img src="${P('it_coin')}" alt="コイン"><b>${S.gold}</b></span>`}
 function renderRest(){const e=S.enemy;
   topInfo();
-  const rl=$('relics');rl.innerHTML='';S.sins.forEach(id=>{const s=SINS.find(x=>x.id===id);const ch=document.createElement('span');ch.className='chip sin';ch.title=s.n+'：'+s.d;ch.appendChild(pxText(s.n,{size:12,scale:1,color:s.col}));rl.appendChild(ch)});
-  S.relics.forEach(id=>{const r=RELICS.find(x=>x.id===id);const k=r.img||'it_'+RELICS.indexOf(r);const ch=document.createElement('span');ch.className='relic';tip(ch,r.n,relD(r));if(BGPIC[k]){const im=document.createElement('img');im.src=BGPIC[k].src;ch.appendChild(im)}else ch.appendChild(pxText(r.n.slice(0,2),{size:12,scale:1,color:'#fd8'}));rl.appendChild(ch)});
+  /* 2026-12-13 夜 オーナー「はって何これ？画像にして」：大罪も宝物も 字ではなく絵（relSrc / sinSrc：絵がまだない物は仮の ChatGPT の絵） */
+  const rl=$('relics');rl.innerHTML='';const chip=(cls,src,n,d,txt,col)=>{const ch=document.createElement('span');ch.className=cls;tip(ch,n,d);if(src){const im=document.createElement('img');im.src=src;im.alt=n;ch.appendChild(im)}else ch.appendChild(pxText(txt,{size:12,scale:1,color:col}));rl.appendChild(ch);return ch};
+  S.sins.forEach(id=>{const s=SINS.find(x=>x.id===id);chip('relic sin',sinSrc(s),s.n,s.d,s.n,s.col).style.setProperty('--sc',s.col)});
+  S.relics.forEach(id=>{const r=RELICS.find(x=>x.id===id);chip('relic'+(relArt(r)?'':' tmp'),relSrc(r),r.n,relD(r),r.n.slice(0,2),'#fd8')});
   statusRow($('pStatus'),S.st);
   {const C=CHARS[SYSK],pl=$('pLabel');gtxt(pl,C.n,'gn pc');pl.firstChild.style.setProperty('--c',C.col);if(BGPIC[C.img]){const im=document.createElement('img');im.src=BGPIC[C.img].src;im.className='mascot';pl.prepend(im)}}
   gfill($('phpFill'),S.hp/S.maxhp);const pt=$('phpText');gnum(pt,Math.max(0,S.hp),S.maxhp);
@@ -2144,7 +2167,7 @@ function dropNote(src,title,sub){try{let box=document.getElementById('dropBox');
   setTimeout(()=>d.classList.add('out'),2600);setTimeout(()=>d.remove(),3100)}catch(e){}}
 /* 宝物（遺物）を1つ自動で手に入れる（えらぶ画面はなくした） */
 function relicDrop(){const pool=shuffle(relPool());if(!pool.length)return;const r=pool[0];S.relics.push(r.id);ever('item',r.id);if(r.id==='spring'){S.maxhp+=15;S.hp=S.maxhp}SFX.upgrade();
-  const k=r.img||'it_'+RELICS.indexOf(r);dropNote(BGPIC[k]?BGPIC[k].src:'','宝物：'+r.n,relD(r));try{render()}catch(e){}}
+  dropNote(relSrc(r),'宝物：'+r.n,relD(r));try{render()}catch(e){}}
 /* 画面の上に題を流す（止まらない。タップもいらない） */
 function banner(t,sub){try{const o=document.createElement('div');o.className='bnr';o.innerHTML='<div class="bnr-in"></div>';const i=o.firstChild;i.appendChild(pxText(t,{size:16,scale:2.4,color:'#fff6d0',color2:'#ffb030',shadow:'#2a0a00'}));
   if(sub){const s=pxText(sub,{size:12,scale:1.6,color:'#f0e0ff',shadow:'#000'});s.style.display='block';s.style.margin='4px auto 0';i.appendChild(s)}
@@ -2190,17 +2213,24 @@ async function shopScreen(){const f=S.floor;const pr=v=>Math.round(v*(1+f*.12)*(
     if(x.kind==='card')applyOffer(x.o);else if(x.kind==='heal')S.hp=Math.min(S.maxhp,S.hp+20);else if(x.kind==='max'){S.maxhp+=6;S.hp+=6}else if(x.kind==='relic'){S.relics.push(x.r.id);if(x.r.id==='spring'){S.maxhp+=15;S.hp=S.maxhp}}
     SFX.upgrade();await wait(200)}}
 function imgIcon(k,fb){if(!BGPIC[k])return icon(fb,4);const im=document.createElement('img');im.src=BGPIC[k].src;im.style.cssText='width:64px;height:64px;border-radius:10px';return im}
-function relIcon(r){return imgIcon(r.img||'it_'+RELICS.indexOf(r),'star')}
+/* 2026-12-13 夜：宝物・大罪の絵。キーは 宝物 r.img か it_<番号>、大罪 sin_<id>（data/aibg-*.js に足せば そのまま出る：BGPIC は読みこみ時にぜんぶ入る）。
+   絵がまだない物は 仮の ChatGPT の絵（宝物 it_buff・大罪 ic_chain）で、字は出さない */
+function relKey(r){return r.img||'it_'+RELICS.indexOf(r)}
+function relArt(r){return !!BGPIC[relKey(r)]}
+function relSrc(r){const p=BGPIC[relKey(r)]||BGPIC.it_buff;return p?p.src:''}
+function sinSrc(s){const p=BGPIC['sin_'+s.id]||BGPIC.ic_chain;return p?p.src:''}
+function picIcon(src,fb){if(!src)return icon(fb,4);const im=document.createElement('img');im.src=src;im.style.cssText='width:64px;height:64px;border-radius:10px';return im}
+function relIcon(r){return picIcon(relSrc(r),'star')}
 /* まだ持っていないアイテム（only のアイテムはそのキャラのときだけ） */
 function relPool(){return RELICS.filter(r=>!S.relics.includes(r.id)&&(!r.only||r.only===SYSK))}
 async function relicScreen(){const pool=shuffle(relPool()).slice(0,3);if(!pool.length)return;
   const i=await choiceScreen('宝箱がひらいた！','1つえらぼう。',pool.map((r,i)=>({n:r.n,d:relD(r),node:relIcon(r)})),{skip:'いらない'});
   if(i>=0){const r=pool[i];S.relics.push(r.id);ever('item',r.id);if(r.id==='spring'){S.maxhp+=15;S.hp=S.maxhp}SFX.upgrade()}}
 async function sinScreen(){const pool=shuffle(SINS.filter(s=>!S.sins.includes(s.id))).slice(0,3);if(!pool.length)return;SFX.sin();
-  const i=await choiceScreen('七つの大罪','黒い祭壇が、ささやく。\n「力がほしいか。代わりに、何かを差し出せ」\n大罪と契約すると、強い力と重い代償を得る（一生消えない）。',pool.map(s=>({n:s.n,d:s.d,col:s.col,node:pxText('罪',{size:16,scale:3,color:s.col,shadow:'#000'})})),{skip:'契約しない'});
+  const i=await choiceScreen('七つの大罪','黒い祭壇が、ささやく。\n「力がほしいか。代わりに、何かを差し出せ」\n大罪と契約すると、強い力と重い代償を得る（一生消えない）。',pool.map(s=>({n:s.n,d:s.d,col:s.col,node:sinSrc(s)?picIcon(sinSrc(s)):pxText('罪',{size:16,scale:3,color:s.col,shadow:'#000'})})),{skip:'契約しない'});
   if(i>=0){const s=pool[i];S.sins.push(s.id);if(s.id==='lust'){S.maxhp-=15;S.hp=Math.min(S.hp,S.maxhp)}SFX.sin();flash('rgba(200,0,40,.5)')}}
 function lose(){CHR.on('end');if(S.mode&&window.HUB)return HUB.lost();BGM.stop();SFX.lose();HERO.pose('down',0);S.busy=true;const dl_=speak('die',true);story('力尽きた……',`${CHARS[SYSK].n}「${dl_}」\n\n第${S.floor+1}階層で、あなたの札は尽きた。\n\n遠くで道化師の笑い声がきこえる。\n「残念！ でも、またおいでよ」\n\n（ゲーム達成率：${achv().all}%）`,['もう一度、最初から']).then(META.endRun)}
-function ending(){BGM.stop();const nu=DLV>=DMAX&&DMAX<75;if(nu){DMAX++;LS.set('k52_dlv',DMAX)}const a=achv(),C=CHARS[SYSK];const lv=nu?'★ ダンジョンLv'+DMAX+' が解放された！ ★\n\n':'';
+function ending(){BGM.stop();const nu=DLV>=DMAX&&DMAX<75;if(nu){DMAX++;LS.set('k52_dlv',DMAX)}const a=achv(),C=CHARS[SYSK];const lv=nu?'★ ダンジョンLv'+DMAX+' が解放された！ ★\n'+(window.UNLK?'解禁ボーナス：'+UNLK.txt('dlv')+'（ずっと・全キャラ）\n':'')+'\n':'';
   const sins='契約した大罪：'+(S.sins.map(id=>SINS.find(s=>s.id===id).n).join('、')||'なし');
   if(a.all>=80){LS.set('k52_clear','1');story('次元の鍵札',`${lv}黒い王冠が砕けた瞬間、迷宮じゅうの札が光りだした。\n\n出会ってきたモンスター、刻んできた刻印、拾ってきた道具――\nそのすべての記憶が集まって、一枚の金色の札になった。\n\n――次元の鍵札。\n\n扉が開く。五つの光が、それぞれの世界へ帰っていく。\n${C.n}は、最後に一度だけふりかえった。\n\n★★ GAME CLEAR ★★\n\nゲーム達成率：${a.all}%　${sins}`,['もう一度あそぶ'],{img:'ch_key'}).then(META.endRun);
     for(let i=0;i<12;i++)setTimeout(()=>{burst($('panel'),[0,1,2,3],40);flash(`hsla(${i*30},100%,60%,.35)`);SFX.count(i,i)},i*300);return}
@@ -2316,9 +2346,14 @@ function openPrompts(){openModal(p=>{const done=aiList().filter(e=>AIPIC[AIKEY(e
     const b2=document.createElement('button');b2.className='small';lbl(b2,'指示文をコピー');b2.onclick=()=>aiCopyText(aiPrompt(e),b2);
     br.appendChild(b1);br.appendChild(b2);col.appendChild(br);row.appendChild(col);p.appendChild(row)})})}
 function openSkins(){openModal(p=>{p.appendChild(pxText('カードの着せ替え',{size:14,scale:2,color:'#fd8'}));if(SYSK!=='trump'){p.appendChild(pxText('着せ替えは、トランプ使い（エース）の札だけ。',{size:12,scale:2,color:'#ccb'}));return}const g=document.createElement('div');g.className='grid';
-  Object.entries(SKINS).forEach(([k,sk])=>{const t=document.createElement('div');t.className='tile'+(k===skin?' on':'');const r=document.createElement('div');r.style.display='flex';r.style.gap='4px';
-    r.appendChild(cardEl({r:14,s:0},k));r.appendChild(cardEl({r:7,s:1},k));t.appendChild(r);t.appendChild(pxText(sk.n,{size:12,scale:2,color:'#fd8'}));
-    t.onclick=()=>{skin=k;LS.set('k52_skin',k);SFX.upgrade();render();openSkins()};g.appendChild(t)});p.appendChild(g)})}
+  Object.entries(SKINS).forEach(([k,sk])=>{const op=skinOpen(k);const t=document.createElement('div');t.className='tile'+(k===skin?' on':'')+(op?'':' sk-lk');const r=document.createElement('div');r.className='sk-cards';r.style.display='flex';r.style.gap='4px';
+    r.appendChild(cardEl({r:14,s:0},k));r.appendChild(cardEl({r:7,s:1},k));t.appendChild(r);t.appendChild(pxText(sk.n,{size:12,scale:2,color:op?'#fd8':'#998'}));
+    /* まだ解放していない：札は暗く、ChatGPT の鎖の絵と「〇〇で解放」（ChatGPT の札の枠） */
+    if(!op){if(BGPIC.ic_chain){const im=document.createElement('img');im.className='sk-chain';im.src=BGPIC.ic_chain.src;im.alt='';t.appendChild(im)}
+      const lb=document.createElement('div');lb.className='sk-how';lb.textContent=skinHow(k);if(BGPIC.fr_pill)lb.style.backgroundImage=`url(${BGPIC.fr_pill.src})`;t.appendChild(lb);
+      const nw=document.createElement('div');nw.className='sk-now';nw.textContent=skinProg(k);t.appendChild(nw)}
+    t.onclick=()=>{if(!op){try{SFX.click()}catch(e){}t.classList.remove('sk-no');void t.offsetWidth;t.classList.add('sk-no');return}skin=k;LS.set('k52_skin',k);SFX.upgrade();render();openSkins()};g.appendChild(t)});p.appendChild(g);
+  if(window.UNLK)p.appendChild(pxText(`着せ替えを1つ解放するごとに 解禁ボーナス：${UNLK.txt('skin')}（全キャラ・ずっと）`,{size:12,scale:1,color:'#ccb',maxW:520}))})}
 function openDeck(){openModal(p=>{p.appendChild(pxText(`デッキ（${S.cards.length}枚）`,{size:14,scale:2,color:'#fd8'}));const g=document.createElement('div');g.className='grid';g.style.gap='4px';
   S.cards.slice().sort((a,b)=>a.s-b.s||a.r-b.r).forEach(c=>g.appendChild(cardEl(c)));p.appendChild(g)})}
 /* 役満の一覧（麻雀の「役満」ボタン）：条件と牌の例 [r,s]。2026-12-13 から 11枚（3・3・3・2＝面子3つ＋雀頭）。YT(r,s,n)＝同じ牌n枚 */
@@ -2709,7 +2744,8 @@ ${k==='trump'&&sig?this.demoHTML():''}
      setTimeout(()=>{d.remove();this.getPop(its,its.length>1?'10連 召喚結果':'召喚結果')},1500)},
    today(){const t=new Date();return t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate()},
   login(){try{return JSON.parse(LS.get('k52_login')||'{}')}catch(e){return{}}},
-  loginCheck(){const L=this.login();if(L.d===this.today())return Promise.resolve();const n=(L.n||0)%7+1;LS.set('k52_login',JSON.stringify({d:this.today(),n}));this.addCr(this.LOGIN[n-1]*(this.isDec()?2:1));return this.loginPop(true)},
+  loginCheck(){const L=this.login();if(L.d===this.today())return Promise.resolve();const n=(L.n||0)%7+1;LS.set('k52_login',JSON.stringify({d:this.today(),n}));
+    LS.set('k52_lgd',String(Math.floor(+LS.get('k52_lgd')||(L.d?L.n||0:0))+1));/* 2026-12-13 夜：ログインした日の数（着せ替えの解放）。前からのセーブは いまの何日目から数える */this.addCr(this.LOGIN[n-1]*(this.isDec()?2:1));return this.loginPop(true)},
   loginPop(fresh){return new Promise(res=>{const n=this.login().n||0;const d=document.createElement('div');d.className='m-modal';
     d.innerHTML=`<div class="m-box lb"><div class="m-t">ログインボーナス</div><div class="m-cal">${this.LOGIN.map((v,i)=>`<div class="m-day${i<n?' got':''}${fresh&&i===n-1?' now':''}"><span>${i+1}日目</span><img src="${this.img(i===6?'cr_3':'cr_1')}"><b>×${this.isDec()?v*2:v}</b>${i<n?`<img class="m-stamp" src="${this.img('ic_check')}">`:''}</div>`).join('')}</div><button class="m-buy">OK</button></div>`;
     this.el().appendChild(d);d.querySelector('.m-buy').onclick=()=>{this.sfx();d.remove();res()}})},
@@ -2975,6 +3011,13 @@ g.style.minHeight='0';new ResizeObserver(fit).observe(g);addEventListener('resiz
 #enemyInfo .gn{font-size:15px!important}
 #enemyInfo .bar{min-width:110px!important;flex:1 1 110px}
 #enemyInfo .f-hpt{flex:none;zoom:.85}
+/* 2026-12-13 夜 オーナー「敵の文字がちょっとでかい・HPバーをもうちょい長く（サラマンダーとか）」：
+   敵1体のとき、名前と体力の数字は上の段に小さく、ゲージは下の段で横いっぱい（長い名前でもゲージは縮まない） */
+#stage:not(.multi) #enemyInfo{flex-wrap:wrap!important;justify-content:space-between;gap:0 6px!important;padding:1px 6px 2px!important}
+#stage:not(.multi) #enemyInfo .f-name{order:1;flex:1 1 0;min-width:0;text-overflow:ellipsis;line-height:1.1}
+#stage:not(.multi) #enemyInfo .gn{font-size:12px!important}
+#stage:not(.multi) #enemyInfo .f-hpt{order:2;flex:none;zoom:.6;line-height:1}
+#stage:not(.multi) #enemyInfo .bar{order:3;flex:1 1 100%!important;min-width:0!important;margin-top:-3px}
 #hero{grid-column:1;grid-row:3/6;position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;min-height:240px;align-self:stretch;z-index:1!important}
 #hero img{position:absolute!important;left:-6px;bottom:0;height:min(100%,330px)!important;width:auto;max-width:150%;object-fit:contain;object-position:0 100%}/* 右はしは手札の下にもぐる（手札が上） */
 #hero::before{left:6%;right:6%}

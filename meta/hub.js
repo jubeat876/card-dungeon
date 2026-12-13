@@ -74,6 +74,8 @@ const HUB={
   stats(k){const t=Object.assign({},EQ.stats(k||SYSK));const add=(q,v)=>{if(v)t[q]=(t[q]||0)+v};
     const tr=this.tr();this.TR.forEach(x=>add(x.k,x.per*tr[x.k]));
     this.ARTS.forEach(x=>{if(x.st!=='gmul')add(x.st,x.per*this.arLv(x.id))});
+    /* 2026-12-13 夜：解禁ボーナス（全キャラ・window.UNLK）と、いまのキャラの★ランク（CHR.rkStats）。どちらも meta/roster.js */
+    try{if(window.UNLK)UNLK.add(t);const b=window.CHR&&CHR.rkStats?CHR.rkStats(k||SYSK):null;if(b){add('hp',b.hp);add('atk',b.atk)}}catch(e){}
     if(t.def)t.def=Math.floor(t.def+1e-9);if(t.atk)t.atk=Math.round(t.atk*10)/10;Object.keys(t).forEach(q=>{if(!t[q])delete t[q]});return t},
   power(k){const t=this.stats(k);return Math.round((45+(t.hp||0))*(100+(t.atk||0))/10*(1+.04*(t.def||0))*(1+.15*(t.hand||0)+.05*(t.disc||0)+.03*(t.jk||0))
     +8*(t.pdmg||0)+12*(t.pdef||0)+15*(t.pheal||0)+4*(t.bheal||0)+.3*(t.gold||0))},
@@ -219,7 +221,7 @@ Object.assign(HUB,{
     let unl='';
     if(m.kind==='tower'){const o=this.tw(),b0=o.best;if(m.L>o.best){o.best=m.L;SV('k52_tower',o)}r=this.give(this.twRw(m.L),true);title=`道化師の塔　第${m.L}階 突破！`;if(this.tw().v>0)ch=['次の階へ（チケット1）','もどる'];
       /* 主役の解放：塔を5階突破するごとに1人（META.UNL） */
-      const nu=Object.keys(CHARS).filter(k=>{const n=META.unlockAt(k);return n>0&&b0<n&&o.best>=n});if(nu.length){unl=`\n\n★ ${nu.map(k=>CHARS[k].n+'（'+CHARS[k].t+'）').join('・')} が使えるようになった！ ★`;setTimeout(()=>{try{rareFx()}catch(e){}},300)}}
+      const nu=Object.keys(CHARS).filter(k=>{const n=META.unlockAt(k);return n>0&&b0<n&&o.best>=n});if(nu.length){unl=`\n\n★ ${nu.map(k=>CHARS[k].n+'（'+CHARS[k].t+'）').join('・')} が使えるようになった！ ★${window.UNLK?`\n解禁ボーナス：${UNLK.txt('world',nu.length)}（ずっと・全キャラ）`:''}`;setTimeout(()=>{try{rareFx()}catch(e){}},300)}}
     else{const D=this.DG.find(x=>x.id===m.kind),o=this.dg();if(m.L>(o.clr[m.kind]||0)){o.clr[m.kind]=m.L;SV('k52_dgn',o)}r=this.give(D.rw(m.L),true);title=`${D.n}　段${m.L} クリア！`}
     snd('upgrade');
     const i=await story(title,`報酬を手に入れた！\n\n${this.rtxt(r)}${unl}`,ch);
@@ -317,7 +319,7 @@ META.r_gear=function(){const p=document.getElementById('m-gear'),ks=Object.keys(
 <div class="hb-pre"><span>プリセット</span>${[0,1,2].map(i=>`<button data-p="${i}" class="${pre.cur===i?'on':''}${pre.l[i]?' has':''}">${i+1}</button>`).join('')}<button class="sv">保存</button></div>
 <div class="t-body"><div class="t-col">${EQ.SL.slice(0,4).map(slot).join('')}</div><div class="t-pic" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""></div><div class="t-col">${EQ.SL.slice(4).map(slot).join('')}</div></div>
 <div class="t-stats">${[['hp','HP'],['atk','攻撃'],['def','防御']].map(([q,n])=>`<div><small>${n}</small><b>+${t[q]||0}${q==='atk'?'%':''}</b></div>`).join('')}<div class="pw"><small>戦力</small><b>${N(HUB.power(k))}</b></div></div>
-<div class="t-sub">${EQ.fmt(ex)||'スロットをタップして付けかえ'}<br><small>装備＋育成＋遺物の合計</small></div>
+<div class="t-sub">${EQ.fmt(ex)||'スロットをタップして付けかえ'}<br><small>装備＋育成＋遺物＋解禁ボーナス＋★ランクの合計</small></div>
 <div class="hb-bar"><span class="t-cnt">持ち物 ${v.length}</span>${HUB.rw({stone:m.stone},'s')}<button class="hb-sbtn" data-a="dis">分解</button><button class="hb-sbtn gr" data-a="ci">専用</button></div>
 <div class="hb-inv">${sorted.map(cell).join('')||'<div class="m-note2">まだ装備がない。ショップの召喚やダンジョンで手に入る</div>'}</div>`;
   p.querySelectorAll('.t-arw').forEach(b=>b.onclick=()=>{this.sfx();const i=ks.indexOf(k);this.trainK=ks[(i+ +b.dataset.d+ks.length)%ks.length];this.r_gear()});

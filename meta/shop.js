@@ -50,9 +50,11 @@ function secChars(){const ks=Object.keys(CHARS).filter(k=>k!=='trump');
   return head('キャラクター','ch')+`<div class="s2-chars">${ks.map(k=>{const C=CHARS[k],own=!META.locked(k);
     return `<div class="s2-card s2-chc${own?' own':''}" data-lk="${k}" style="--c:${C.col}"><img src="${PIC(CHR.mo(k,'idle'),C.img)}" alt=""><b>${C.n}</b><small>${C.t}</small>${btn(own?'off':'blue','','',own?'解放ずみ':`塔の第${META.unlockAt(k)}階`,own)}</div>`}).join('')}</div><div class="s2-note">主役は「道化師の塔」を5階のぼるごとに1人ずつ使えるようになる</div>`}
 
-/* ---- 2026-12-13 専用召喚：まだいない仲間のピース（タップで「ピース50こで交換」「¥3,600で買う」：CHR.getPop） ---- */
-function pcRow(k){if(!window.CHR||!CHR.lockedOf)return '';const L=CHR.lockedOf(k);if(!L.length)return `<div class="s2-note">${CHARS[k].t}の仲間は全員そろった</div>`;
-  return `<div class="s2-pcs">${L.map(c=>{const n=CHR.pc(c.id);return `<button class="s2-pc${n>=CHR.PCN?' ready':''}" data-pc="${c.id}" style="--vc:${c.col}"><img src="${CHR.portraitSrc(c)}" alt=""><b>${c.n}</b><small>${n}/${CHR.PCN}</small><i><u style="width:${Math.min(100,n/CHR.PCN*100)}%"></u></i></button>`}).join('')}</div><div class="s2-note">仲間のピース：${CHR.PCN}こ か ¥${CHR.YEN.toLocaleString()} で仲間に（タップ）</div>`}
+/* ---- 2026-12-13 夜 専用召喚：この世界のキャラ（主役・仲間）の★ランクとピース。タップで CHR.getPop（いない仲間は ¥3,600・いるキャラは ★を上げる） ----
+   前の「ピース50こで交換」はやめた（かぶり → ピース → ★ランク：meta/roster.js） */
+function pcRow(k){if(!window.CHR||!CHR.pool)return '';const L=CHR.pool(k);if(!L.length)return '';
+  return `<div class="s2-pcs">${L.map(c=>{const o=CHR.isOwned(c),n=CHR.pc(c.id),N=CHR.pcNeed(c.id),rd=o&&CHR.canRank(c.id);
+    return `<button class="s2-pc${o?'':' no'}${rd?' ready':''}" data-pc="${c.id}" style="--vc:${c.col}"><img src="${CHR.portraitSrc(c)}" alt=""><b>${c.n}</b><small>${o?CHR.stars(c.id):'まだいない'}</small>${o&&N?`<i><u style="width:${Math.min(100,n/N*100)}%"></u></i>`:''}</button>`}).join('')}</div><div class="s2-note">SSRで出る。かぶるとピース×${CHR.DUP} → ★ランク（タップ）・まだいない仲間は ¥${CHR.YEN.toLocaleString()} でも</div>`}
 
 /* ---- ガチャ（4種を全部ならべる） ---- */
 function gBlock(T){const id=T.id,m=HUB.mat(),cr=META.cr(),pi=G.pity(id),ssr=G.ssrN(),vl=G.vidLeft(id);
@@ -171,12 +173,14 @@ const st=document.createElement('style');st.id='shopCSS';st.textContent=`
 /* 2026-12-13 ガチャの内容「i」（ChatGPT の金のメダル fr_med） */
 #meta .s2-i,#meta .g2-i{position:absolute;right:8.5%;top:10%;z-index:4;width:46px;height:49px;padding:0 0 2px!important;border:0!important;border-radius:0!important;background-color:transparent!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;box-shadow:none!important;display:flex!important;align-items:center;justify-content:center;font:900 23px/1 Georgia,serif!important;font-style:italic!important;color:#fff1c2!important;text-shadow:0 0 4px #c06aff,0 1px 0 #3a1050;filter:drop-shadow(0 2px 4px #000);cursor:pointer}
 #meta .s2-i:active,#meta .g2-i:active{transform:scale(.9)}
-/* 2026-12-13 仲間のピース */
-.s2-pcs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;margin-top:2px}
-#meta .s2-pc{position:relative;display:flex!important;flex-direction:column;align-items:center;padding:4px 2px 5px!important;border-radius:10px!important;border:1px solid color-mix(in srgb,var(--vc) 60%,#000)!important;background:rgba(10,6,18,.8)!important;cursor:pointer}
-.s2-pc img{width:46px;height:46px;object-fit:cover;object-position:50% 8%;border-radius:50%;filter:grayscale(.5) brightness(.75);background:radial-gradient(circle,color-mix(in srgb,var(--vc) 40%,transparent),transparent 70%)}
+/* 2026-12-13 キャラのピース（夜：★ランク。5人＝主役＋仲間） */
+.s2-pcs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;width:100%;margin-top:2px}
+#meta .s2-pc{position:relative;display:flex!important;flex-direction:column;align-items:center;padding:4px 1px 5px!important;border-radius:10px!important;border:1px solid color-mix(in srgb,var(--vc) 60%,#000)!important;background:rgba(10,6,18,.8)!important;cursor:pointer}
+.s2-pc img{width:44px;height:44px;object-fit:cover;object-position:50% 8%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--vc) 40%,transparent),transparent 70%)}
+#meta .s2-pc.no img{filter:grayscale(.6) brightness(.6)}
 .s2-pc b{font-size:13px;color:#fff;line-height:1.2;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.s2-pc small{font-size:13px;font-weight:900;color:#ffe08a;line-height:1.1}
+.s2-pc small{font-size:11px;font-weight:900;color:#ffe08a;line-height:1.1;letter-spacing:-.5px;white-space:nowrap}
+#meta .s2-pc.no small{color:#a89cc0;letter-spacing:0}
 .s2-pc i{display:block;width:80%;height:5px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,.6);overflow:hidden}.s2-pc i u{display:block;height:100%;background:#ffd04a}
 #meta .s2-pc.ready{border-color:#ffd04a!important;box-shadow:0 0 10px #ffd04a!important}#meta .s2-pc.ready img{filter:none}
 /* パック・素材の買うボタン（ChatGPT の金ボタン） */
