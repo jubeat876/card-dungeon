@@ -498,7 +498,7 @@ async function run(){
     await home();const st=D().querySelector('#m-home .h-start'),gold=!!st&&(/url\(/.test(W.getComputedStyle(st).borderImageSource||'')||(!!MI('bt_start')&&/url\(/.test(W.getComputedStyle(st).backgroundImage||'')));/* 2026-12-13 朝：ChatGPT の開始ボタン bt_start は背景の絵で敷く */
     const ks=E('Object.keys(CHARS)'),dots=[...D().querySelectorAll('#m-home .m-dots u')],nImg=ks.filter(k=>MI('ic_wd_'+k)).length;
     const emOk=dots.length===ks.length&&dots.every((u,j)=>!!u.querySelector('img')===!!MI('ic_wd_'+ks[j]));
-    await page('gear');const s=D().querySelector('#m-gear .t-slot'),sh=s?s.offsetHeight:0,big=sh>=80;await home();
+    await page('gear');const s=D().querySelector('#m-gear .t-slot'),sh=s?s.offsetHeight:0,big=sh>=70;/* 2026-12-13 昼：たて画面（スマホ）は キャラと高さをそろえるため 77px（前の 64px よりは大きい） */await home();
     return[noZ&&gold&&emOk&&big,`ズームなし ${noZ?'○':'✕'}・開始ボタン 金の絵 ${gold?'○':'✕'}・世界のマーク ${emOk?'○':'✕'}（絵 ${nImg}/${ks.length}・無い世界は点）・装備のスロット 高さ${sh}px ${big?'○':'✕'}`]});
   await T('テストのあいだ、ゲームのエラーが出ていない',()=>{const e=errs(t0);return[!e.length,e.length?errTxt(e):'エラー 0件']});
 

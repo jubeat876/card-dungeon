@@ -8,23 +8,48 @@
 html,body{margin:0;height:100%;background:#07040c;overflow:hidden}
 #bg{position:fixed;inset:-48px;background:#07040c center/cover no-repeat;filter:blur(24px) brightness(.42) saturate(1.25)}
 #bg2{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 28%,rgba(0,0,0,.7))}
-#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-#f{border:0;display:block;height:100vh;height:100dvh;width:min(100vw,50vh);width:min(100vw,50dvh);background:#0b0812;box-shadow:0 0 0 2px rgba(201,162,74,.55),0 0 70px rgba(0,0,0,.85)}
+#wrap{position:fixed;inset:0;overflow:hidden}
+/* ゲームの画面は「スマホの画面の大きさ」で作って、それを拡大して見せる（パソコンで見ても、スマホと同じ並び・同じ字の大きさになる） */
+#f{position:absolute;left:50%;top:50%;border:0;display:block;transform-origin:0 0;background:#0b0812;box-shadow:0 0 0 2px rgba(201,162,74,.55),0 0 70px rgba(0,0,0,.85)}
+#dev{position:fixed;left:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:2;font:700 13px/1 system-ui,sans-serif}
+#dev b{color:#c9a24a;font-size:11px;letter-spacing:.1em;margin:0 0 2px 2px}
+#dev button{all:unset;cursor:pointer;padding:7px 12px;border-radius:8px;color:#e8dcc0;background:rgba(20,12,30,.75);border:1px solid rgba(201,162,74,.45)}
+#dev button.on{color:#1a0c00;background:linear-gradient(#ffe7a0,#d49a2a);border-color:#ffe7a0}
+#dev small{color:#9a8c70;font-size:11px;margin:2px 0 0 2px}
 </style>
 </head>
 <body>
 <div id="bg"></div><div id="bg2"></div>
 <div id="wrap"><iframe id="f" title="ディメンション・ラビリンス" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
+<div id="dev"><b>画面の大きさ</b></div>
 <script>
 /* たて画面専用（2026-12-12 オーナー「縦画面限定で」）。
    横長の画面（パソコンなど）では、まんなかに縦長のゲーム画面を出し、まわりはタイトル絵をぼかして敷く。
-   縦長の画面（スマホ）でここが開かれたら、ふつうの card-dungeon.html へ。 */
+   縦長の画面（スマホ）でここが開かれたら、ふつうの card-dungeon.html へ。
+   2026-12-13 オーナー「スマホのサイズにフィットするように」「iPhone にフィットするサイズで開けるように」：
+   パソコンで開いたときも、中のゲームは iPhone（または Galaxy）の画面の大きさそのままで作り、それを窓の高さまで拡大して見せる。
+   左上のボタンで iPhone ／ Galaxy を切りかえ（えらんだほうを覚える）。?dev=iphone / ?dev=galaxy でも切りかえられる。 */
 (function(){
   var q=location.search?location.search.slice(1):'';
   if(innerWidth<=innerHeight*0.9){location.replace('card-dungeon.html'+location.search+location.hash);return}
-  var kv=['kv01','kv02','kv03','kv04','kv05','kv06'];
+  var kv=['kv01','kv02','kv04','kv05','kv06'];
   document.getElementById('bg').style.backgroundImage='url(data/kv/'+kv[Math.random()*kv.length|0]+'.webp)';
-  var f=document.getElementById('f');
+  /* スマホの画面の大きさ（CSS の px。全画面のアプリとして開いたとき） */
+  var DEV={iphone:{n:'iPhone',w:393,h:852,t:'iPhone 15・16'},galaxy:{n:'Galaxy',w:384,h:832,t:'Galaxy S26 Ultra'}};
+  var m=/(?:^|&)dev=(iphone|galaxy)/.exec(q),key=m?m[1]:null;
+  try{if(!key)key=localStorage.getItem('cd_dev')}catch(e){}
+  if(!DEV[key])key='iphone';
+  var f=document.getElementById('f'),dv=document.getElementById('dev');
+  function fit(){var d=DEV[key],s=Math.min((innerHeight-8)/d.h,(innerWidth-8)/d.w);
+    f.style.width=d.w+'px';f.style.height=d.h+'px';
+    f.style.transform='scale('+s.toFixed(4)+') translate(-50%,-50%)';
+    [].forEach.call(dv.querySelectorAll('button'),function(b){b.className=b.dataset.k===key?'on':''});
+    var sm=dv.querySelector('small');if(sm)sm.textContent=d.t+'（'+d.w+'×'+d.h+'）'}
+  Object.keys(DEV).forEach(function(k){var b=document.createElement('button');b.textContent=DEV[k].n;b.dataset.k=k;
+    b.onclick=function(){key=k;try{localStorage.setItem('cd_dev',k)}catch(e){}fit()};dv.appendChild(b)});
+  dv.appendChild(document.createElement('small'));
+  addEventListener('resize',fit);fit();
+  q=q.replace(/(?:^|&)dev=(iphone|galaxy)/,'').replace(/^&/,'');
   f.src='card-dungeon.html?'+(q?q+'&':'')+'inframe=1'+location.hash;
   f.addEventListener('load',function(){try{f.contentWindow.focus()}catch(e){}});
 })();

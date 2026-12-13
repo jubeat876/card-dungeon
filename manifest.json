@@ -1,0 +1,19 @@
+{
+  "name": "ディメンション・ラビリンス",
+  "short_name": "ラビリンス",
+  "description": "5つの世界のカードで戦うダンジョンRPG",
+  "lang": "ja",
+  "id": "./card-dungeon.html",
+  "start_url": "./card-dungeon.html?app=1",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#07040c",
+  "theme_color": "#07040c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

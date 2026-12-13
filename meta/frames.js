@@ -243,7 +243,77 @@ html body #stage:not(.multi) .f-spr{width:clamp(168px,calc(100cqh - 52px),300px)
 html body.sysmj #stage{min-height:180px!important}
 html body.sysmj #stage:not(.multi) .f-spr{width:clamp(150px,calc(100cqh - 64px),240px)!important;height:clamp(150px,calc(100cqh - 64px),240px)!important}
 }
+/* ⑦ 2026-12-13 昼 オーナー「2列にするとマジでわかんなくなる。トランプとかも全部1列に」：
+   たて画面のバトルの手札は、どのテーマも横1列（全幅）。枚数が多いときは札が細くなって1列におさまる（主役の足は札で隠れてよい＝麻雀と同じ）
+   「自分の HP の数字がでかい・HP バーを広く」→ 数字は小さくしてゲージの右はしに重ね、ゲージは横いっぱいに */
+@media (max-aspect-ratio:1/1){
+html body #game #hand{grid-column:1/-1!important;flex-wrap:nowrap!important;justify-content:center;align-items:flex-start;gap:3px!important;padding:6px 0 0!important}
+html body #game #hand .card{flex:0 1 50px;width:50px!important;height:auto!important;min-width:0!important}
+html body.sysmj #game #hand{gap:2px!important}
+html body.sysmj #game #hand .card{flex:0 1 35px;width:35px!important}
+html body:not(.sysmj) #game #hero{min-height:350px!important}/* 手札が1列になって主役の列が低くなった分、主役を大きいままに（敵の枠が少し低くなる） */
+html body #player{position:relative}
+html body #player #phpText{position:absolute;right:44px;top:50%;transform:translateY(-50%);zoom:.64;z-index:3;pointer-events:none}
+}
+/* ⑧ ホームの「開始」の上の小さいボタン（地図・章の報酬・遠征・キャラ紹介）：オーナー「漢字消したら綺麗になる」「かざしたとき・長押しで出てくる感じに」
+   下の字は出さない（開始ボタンとかぶらない）。マウスをのせたとき・指で長押ししたときだけ、アイコンの上に ChatGPT の札の枠で名前を出す */
+html #meta .h-mb{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html #meta .h-mb img{-webkit-user-drag:none;pointer-events:none}
+html #meta .h-mb>span{position:absolute;left:50%;bottom:calc(100% + 4px);translate:-50% 4px;padding:3px 16px 4px;white-space:nowrap;font-size:12px;line-height:1.2;color:#fff;
+  background:${u('fr_pill')} center/100% 100% no-repeat;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,translate .15s,visibility 0s .15s;z-index:5;
+  text-shadow:-1px -1px 0 #1a0a28,1px -1px 0 #1a0a28,-1px 1px 0 #1a0a28,1px 1px 0 #1a0a28,0 2px 2px #000}
+html #meta .h-mb.tip>span{opacity:1;visibility:visible;translate:-50% 0;transition:opacity .15s,translate .15s}
+@media (hover:hover){html #meta .h-mb:hover>span{opacity:1;visibility:visible;translate:-50% 0;transition:opacity .15s,translate .15s}}
+/* ⑨ キャラ紹介（キャラを押したときの画面）をスマホの大きさで：オーナー「文字が小さい」「エースはもうちょい小さく、下の説明欄はもうちょい取っていい」「エースの頭の上に隙間」
+   たて画面では キャラの絵を小さめ（画面の高さの22%）・上につめる、説明の枠は横いっぱい＆字を大きく、キャラえらびは横1列（2段にしない）。
+   「冒険へ」のボタンは CSS の金のボタンをやめて、ChatGPT の「開始」ボタンの絵（bt_start） */
+@media (max-aspect-ratio:1/1){
+html #meta #m-world{justify-content:flex-start!important;padding-top:2px!important}
+html #meta #m-world .m-wbox{flex-direction:column!important;width:calc(100% - 10px)!important;gap:0!important;align-items:center!important}
+html #meta #m-world .m-stage{height:22vh!important;margin-bottom:-4px}
+html #meta #m-world .m-wr{width:100%!important;max-width:none!important;box-sizing:border-box;border-width:26px!important;border-image-width:26px!important;padding:0 6px 2px!important}
+html #meta #m-world .vs-wrap{margin:2px 0 4px!important}
+html #meta #m-world .vs-row{flex-wrap:nowrap!important;gap:4px!important}
+html #meta #m-world .vs-c{width:auto!important;flex:1 1 0;min-width:0;padding:8px 1px 4px!important}
+html #meta #m-world .vs-c img{width:50px;height:50px}
+html #meta #m-world .vs-c .vs-n{font-size:12px}
+html #meta #m-world .m-name{font-size:34px!important;margin:0!important}
+html #meta #m-world .m-catch{font-size:15.5px!important;line-height:1.45!important}
+html #meta #m-world .m-who{font-size:15.5px!important;line-height:1.6!important}
+html #meta #m-world .m-sec{font-size:14px!important;margin:8px 0 4px!important}
+html #meta #m-world .m-suits{font-size:15px!important}
+html #meta #m-world .m-abn{font-size:22px!important}
+html #meta #m-world .m-abd{font-size:15px!important;line-height:1.55!important}
+}
+${IMG('bt_start')?`html #meta #m-world .m-go{border:0!important;border-image:none!important;border-radius:0!important;box-shadow:none!important;background:${u('bt_start')} center/100% 100% no-repeat!important;width:262px;height:80px;min-width:0!important;padding:0 0 4px!important;margin:8px auto 0!important;align-self:center!important;
+  display:flex!important;align-items:center;justify-content:center;gap:6px;color:#fff!important;font-size:26px!important;letter-spacing:.08em;
+  text-shadow:-2px -2px 0 #4a0010,2px -2px 0 #4a0010,-2px 2px 0 #4a0010,2px 2px 0 #4a0010,0 3px 0 #2a0008,0 5px 6px rgba(0,0,0,.6)!important}
+html #meta #m-world .m-go .m-cost{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:1px 9px 1px 3px;border-radius:12px;background:rgba(40,14,0,.66);font-size:17px}
+html #meta #m-world .m-go .m-cost img{width:20px;height:20px}
+html #meta #m-world .m-go:disabled{filter:grayscale(.7) brightness(.75)}`:''}
+/* ⑩ スクロールバー：オーナー「殺風景だから同じようにして」→ 灰色のバーをやめて、ゲームの枠と同じ金（つまみ）と紫（みぞ）に。細め */
+html #meta ::-webkit-scrollbar,html body #game ::-webkit-scrollbar,html body .m-modal ::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+html #meta ::-webkit-scrollbar-track,html body .m-modal ::-webkit-scrollbar-track{background:rgba(20,8,34,.6);border-radius:4px;box-shadow:inset 0 0 0 1px rgba(201,162,74,.28)}
+html #meta ::-webkit-scrollbar-thumb,html body .m-modal ::-webkit-scrollbar-thumb{border-radius:4px;background:linear-gradient(90deg,#7a4a10,#ffe08a 45%,#c48a1c 70%,#7a4a10);box-shadow:0 0 4px rgba(255,200,90,.5)}
+html #meta ::-webkit-scrollbar-thumb:hover{background:linear-gradient(90deg,#9a6a20,#fff0b8 45%,#e0a838 70%,#9a6a20)}
+html #meta ::-webkit-scrollbar-corner{background:transparent}
+/* ⑪ スマホの大きさ（たて画面）：ショップは左右の すき間を少なく、装備は枠を少し小さくして、キャラと枠の高さをそろえる（スクロールしなくても全部見える） */
+@media (max-aspect-ratio:1/1){
+html #meta .s2{padding-left:5px!important;padding-right:5px!important;max-width:none!important}
+html #meta #m-gear .t-body{height:480px!important}
+html #meta #m-gear .t-col{width:84px!important}
+html #meta #m-gear .t-col .t-slot{width:72px!important;height:77px!important;margin:0 auto 17px!important}
+}
 `;document.head.appendChild(s);return true}
 if(!css()){const t=setInterval(()=>{if(css())clearInterval(t)},400);setTimeout(()=>clearInterval(t),60000)}
+/* ⑧ の長押し：指で 0.4 秒おさえると名前を出す（そのときは押したことにしない）。ふつうに押せば今までどおり開く */
+if(!window.__hmbLP){window.__hmbLP=1;let tm=0,cur=null;
+  const hide=b=>{clearTimeout(b.__tt);b.__tt=setTimeout(()=>b.classList.remove('tip'),1400)};
+  document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#meta .h-mb');if(!b)return;cur=b;b.__lp=0;clearTimeout(tm);
+    tm=setTimeout(()=>{b.__lp=1;document.querySelectorAll('#meta .h-mb.tip').forEach(x=>{if(x!==b)x.classList.remove('tip')});b.classList.add('tip');clearTimeout(b.__tt)},400)},true);
+  const up=()=>{clearTimeout(tm);if(cur&&cur.__lp)hide(cur);cur=null};
+  ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,up,true));
+  document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#meta .h-mb'))e.preventDefault()},true);
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#meta .h-mb');if(b&&b.__lp){b.__lp=0;e.stopPropagation();e.preventDefault()}},true)}
 {const m=document.getElementById('meta');if(m&&META.tab==='home'&&m.style.display!=='none'&&!m.classList.contains('title'))try{HOME.dots();HOME.init()}catch(e){}}
 })();

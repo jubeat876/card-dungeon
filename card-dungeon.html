@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 2026-12-13：スマホのアプリとして入れられるように（manifest.json・sw.js・meta/app.js） -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07040c">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>ディメンション・ラビリンス</title>
 <script>/* たて画面専用（2026-12-12）：横長の画面で直接開かれたら play.html（まんなかに縦長の画面）へ。
   iframe の中（play.html・テスト）や ?inframe=1 / ?land=1 のときはそのまま */
@@ -2972,6 +2980,8 @@ Promise.all([aiReady(),bgReady()]).then(()=>{Object.assign(ART.all.bg,BGPIC);Obj
 <script src="meta/cardlv.js"></script>
 <!-- 2026-12-13：枠とボタンを ChatGPT の絵に・ホームの背景はキャラごと・ポーズは3秒ごとに切りかえ -->
 <script src="meta/frames.js"></script>
+<!-- 2026-12-13：スマホのアプリ（入れるボタン・自動で新しい版） -->
+<script src="meta/app.js"></script>
 <!-- 2026-12-13：オーナーのテスト用（?owner=1 のときだけ動く） -->
 <script src="meta/owner.js"></script>
 <!-- 2026-12-13：2倍速（敵の枠の右上のボタン） -->
