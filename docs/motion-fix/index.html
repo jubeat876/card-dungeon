@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ポーズ絵 直し用（全キャラ）</title>
+<style>
+body{margin:0;background:#15121c;color:#eee;font-family:system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#211b2c;padding:10px 12px;border-bottom:1px solid #3a3150}
+h1{font-size:17px;margin:0 0 6px}
+header p{margin:0;font-size:12.5px;color:#bbb;line-height:1.5}
+.all{display:block;margin:8px 0 0;padding:11px;text-align:center;border-radius:10px;background:#7a4cff;color:#fff;font-weight:700;text-decoration:none}
+.card{margin:12px 10px 18px;background:#221d2d;border-radius:12px;overflow:hidden;border:1px solid #3a3150}
+.card h2{font-size:16px;margin:0;padding:10px 12px 4px}
+.ok h2::after{content:" ✓ 問題なし";color:#6fe08a;font-size:12px}
+.todo h2::after{content:" ✎ 直し";color:#ffb35c;font-size:12px}
+.nc h2::after{content:" ？ 未チェック";color:#9ab;font-size:12px}
+.note{margin:0;padding:0 12px 8px;font-size:13.5px;line-height:1.55;color:#ffd9a8;white-space:pre-line}
+.card img{display:block;width:100%;height:auto;background:#000}
+.btns{display:flex;gap:8px;padding:10px 12px 12px}
+.btns a,.btns button{flex:1;padding:11px 6px;border-radius:9px;border:0;font-size:14.5px;font-weight:700;text-align:center;text-decoration:none;color:#fff}
+.save{background:#2f8f5b}.share{background:#2b6fd6}
+</style>
+</head>
+<body>
+<header>
+<h1>ポーズ絵 直し用（全キャラ）</h1>
+<p>「ChatGPTへ」= 共有メニューから ChatGPT にそのまま送れます。「保存」= 端末に保存。画像の長押しでも保存できます。<br>並び：上の段 左から 1・2・3／下の段 4・5・6（1 待機・2 攻撃・3 カットイン・4 やられ・5 勝利・6 必殺）</p>
+<a class="all" href="all.zip" download>全部まとめて保存（zip）</a>
+</header>
+<main id="list"></main>
+<script>
+const L=[
+['A2','エース','todo','2番：腕が1本しかない（剣を持つ腕だけ）。もう片方の腕を足す'],
+['A15','ロゼ','todo','3番：組んだ足の画面右側のすねが、ひざの下で消えている\n6番：ドレスの下の足が1本しか見えない\n※もう1回直した最新版は ChatGPT の「手の修正」チャットの一番下'],
+['A21','ノワール','ok',''],
+['A22','ギア','ok',''],
+['A23','ドラグ','ok',''],
+['H17','ゴウ','ok',''],
+['H16','ランファ','ok',''],
+['H22','ハク（竜）','todo','6番：叩きつけている腕が足（爪の足）の形\n2番：指6本・手の形が変\n3番：手があやしい'],
+['H6','メイ','todo','6番：指6本\n2番：右手を出しているのに左手の形'],
+['H23','リンリン','todo','6番：指6本'],
+['S4','フール（主役）','todo','目つきがやさしくなった。元の絵（下の「フール元絵」）みたいに、細くて鋭い悪い目つき＋顔の模様に'],
+['S4_ref','フール元絵（目つきの見本）','ok',''],
+['S23','アストラ','todo','2番：後ろを向いている方の手の形\n3番・5番・6番：手の形が変'],
+['S29','ステラ','todo','3番：足（ブーツ）が1本しか見えないかも'],
+['S13','ミネル','nc',''],
+['C8','ドリップ','nc',''],
+['C19','ニジ','todo','5番：手3つ → 直った\n4番：しましま靴下の方の靴が赤（他のポーズは青）'],
+['C4','クロマ','ok','5番の腕3本 → 直った'],
+['T5','ミナモ','todo','2番：手の形が変\n4番・5番：指6本（4番は下の手の形も変）'],
+['T1','ツキ','todo','2番：手と腕が変\n3番：手の形が変'],
+['T21','ポンタ（案5）','nc','案5をメインにする'],
+['T23','イブキ','todo','6番：手の指が6本'],
+['T23X','鬼神イブキ','nc','']
+];
+const box=document.getElementById('list');
+for(const [id,name,st,note] of L){
+  const c=document.createElement('section');c.className='card '+st;
+  c.innerHTML=`<h2>${id} ${name}</h2>${note?`<p class="note">${note}</p>`:''}<a href="${id}.jpg"><img loading="lazy" src="${id}.jpg" alt="${name}"></a><div class="btns"><button class="share" data-id="${id}">ChatGPTへ（共有）</button><a class="save" href="${id}.jpg" download="${id}.jpg">保存</a></div>`;
+  box.appendChild(c);
+}
+box.addEventListener('click',async e=>{
+  const b=e.target.closest('.share');if(!b)return;
+  const id=b.dataset.id;
+  try{
+    const blob=await (await fetch(id+'.jpg')).blob();
+    const f=new File([blob],id+'.jpg',{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});}
+    else{location.href=id+'.jpg';}
+  }catch(err){if(err&&err.name!=='AbortError')location.href=id+'.jpg';}
+});
+</script>
+</body>
+</html>
